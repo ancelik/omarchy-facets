@@ -20,7 +20,11 @@ local shortcuts = {
 function P.bind_facet(action)
   local row = shortcuts[action]
   if not row then return end
-  o.bind(row[1], row[2], controller .. action)
+  -- Keep the original command for a shell without the widget. A timed-out
+  -- request might already be running, so never replay it blindly.
+  local jump = '/usr/bin/omarchy-shell io.github.ancelik.facets jump ' .. action
+  local fallback = 'case "$reply" in "fallback"|"Target not found."|"Function not found."|"omarchy-shell is not running"|"omarchy-shell is not ready") '
+  o.bind(row[1], row[2], 'reply=$(' .. jump .. ' 2>&1); ' .. fallback .. controller .. action .. ';; esac')
   shortcuts[action] = nil
 end
 hl.timer(function() hl.exec_cmd(controller .. "bindings") end, {type="oneshot", timeout=150})

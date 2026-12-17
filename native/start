@@ -66,5 +66,7 @@ if [[ ${FACETS_UNLOCK:-} == 1 ]]; then
   /usr/bin/python -IB /project/native/keyrings.py
   unset FACETS_UNLOCK
 fi
-/usr/bin/python -IB /project/native/app_theme.py --startup || true
+if [[ -f $HOME/.local/state/omarchy/current/theme/colors.toml ]]; then
+  PATH=/usr/bin:/usr/share/omarchy/bin timeout 3 /usr/bin/omarchy-theme-set-gnome >/dev/null 2>&1 || true
+fi
 exec /usr/bin/python -EsB /project/native/server.py

@@ -57,3 +57,29 @@ class ThemeTests(unittest.TestCase):
         ])
         self.assertEqual((themes.CURRENT / "background").read_bytes(), b"original")
         self.assertEqual((palette / "colors.toml").read_bytes(), b"main")
+
+    def test_switch_uses_one_native_wallpaper_reveal_with_fallback(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(themes, "CURRENT", root / "system"))
+        palette = themes.CURRENT / "theme"
+        palette.mkdir(parents=True)
+        (palette / "colors.toml").write_bytes(b"main")
+        (themes.CURRENT / "background").write_bytes(b"original")
+        pinned = root / "pinned"
+        pinned.mkdir()
+        (pinned / "colors.toml").write_bytes(b"project")
+        (pinned / "wallpaper").write_bytes(b"preview")
+        with patch.object(themes.subprocess, "run") as send:
+            send.return_value.returncode = 0
+            themes.apply(pinned, transition=True)
+            themes.apply(None, transition=True)
+            for call, path, encoded in zip(send.call_args_list,
+                    (pinned / "wallpaper", themes.CURRENT / "background"),
+                    ("cHJvamVjdA==", "bWFpbg=="), strict=True):
+                self.assertEqual(call.args[0][1:], ["background", "themeTransition", "",
+                                                     str(path), str(path), encoded, ""])
+            send.reset_mock()
+            send.return_value.returncode = 1
+            themes.apply(pinned, transition=True)
+            self.assertEqual([c.args[0][2] for c in send.call_args_list],
+                             ["themeTransition", "applyTheme", "setInstant"])

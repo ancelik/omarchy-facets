@@ -87,6 +87,8 @@ The facet shortcuts cycle through Main and all visible facets in menu order, ope
 
 For a different account, switch facets and start a **new** app from the menu. Menu labels depend on the apps you install. Complete sign-in using the facet's browser. The app and identity provider determine when a login expires.
 
+The dropdown and shortcuts share one controller across monitors. It waits for requests from the shell without polling. The first visit starts the facet’s private app session. Later switches reuse it. Desktop input is available while Omarchy reveals the incoming wallpaper on both monitors. The reveal follows Omarchy’s animation setting. Facets that both follow Main keep the same wallpaper.
+
 **Super + Ctrl + T** opens Omarchy’s theme picker. A choice on Main changes the system theme. A choice in another facet pins the palette, a still wallpaper when available and supported app colors to that facet. Use the pencil and choose **Follow system theme** to follow Main again. The stock picker initially highlights Main’s theme. The facet editor shows the saved choice.
 
 Chrome and Chromium use the facet’s browser color, including in Chrome web apps. This needs Bubblewrap with `--ro-overlay`, kernel support for unprivileged OverlayFS and Omarchy’s standard managed `color.json`. Facets overlays that single preference file inside the facet and asks already-running default browser profiles to refresh. It leaves the system files in place. With custom policy files or unavailable overlays, browsers keep the system policy.

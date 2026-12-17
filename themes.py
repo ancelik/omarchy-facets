@@ -96,7 +96,7 @@ def update(directory, slug):
     return changed
 
 
-def apply(directory):
+def apply(directory, *, transition=False):
     """Temporarily override the existing bar and background, never host preferences."""
     palette = directory or CURRENT / "theme"
     background = directory / "wallpaper" if directory else CURRENT / "background"
@@ -107,5 +107,15 @@ def apply(directory):
     if not colors or len(colors) + len(shell) > 120000:
         raise OSError("Theme could not be loaded")
     ipc = str(SYSTEM / "bin/omarchy-shell")
-    for args in (["shell", "applyTheme", colors, shell], ["background", "setInstant", str(background.resolve())]):
+    path = str(background.resolve())
+    if transition:
+        # The native reveal uses the currently displayed frame as its source.
+        # Omarchy starts decoding on both outputs and returns immediately.
+        result = subprocess.run([ipc, "background", "themeTransition", "", path, path, colors, shell],
+                                capture_output=True, timeout=4)
+        if result.returncode == 0:
+            return
+    # Refreshing a theme in place needs a new image even at the same path.
+    # This also supports older shells without the native transition method.
+    for args in (["shell", "applyTheme", colors, shell], ["background", "setInstant", path]):
         subprocess.run([ipc, *args], check=True, capture_output=True, timeout=4)

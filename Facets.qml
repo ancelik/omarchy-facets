@@ -20,7 +20,7 @@ BarWidget {
   property var records: []
   property var availableThemes: []
   function syncStyles() {
-    if (root.bar && records.some(r => r.running))
+    if (root.bar && ipc.enabled && records.some(r => r.running))
       Quickshell.execDetached(["/usr/bin/python", "-EsB", helper, "style"])
   }
   Timer {
@@ -55,8 +55,60 @@ BarWidget {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   function close() { popupOpen = false }
+  // Omarchy elects one handler across the monitor widgets. Reuse its
+  // controller for the bar and both shortcuts. No polling or public socket.
+  Commons.ShellIpc {
+    id: ipc
+    target: "io.github.ancelik.facets"
+    function jump(command: string): string {
+      if (!/^(?:main|next|previous|list|[abc]|[a-f0-9]{16})$/.test(command)) return "invalid"
+      if (!navigator.running) return "fallback"
+      if (command === "list") {
+        if (navigator.listPending) return "ok"
+        navigator.listPending = true
+      }
+      navigator.write(command + "\n")
+      return "ok"
+    }
+  }
+
+  Process {
+    id: navigator
+    property bool listPending: false
+    command: ["/usr/bin/python", "-EsBu", root.helper, "serve"]
+    running: !!root.bar && ipc.enabled
+    stdinEnabled: true
+    onStarted: ipc.jump("list")
+    onExited: listPending = false
+    stdout: SplitParser {
+      onRead: line => {
+        let reply = null
+        try { reply = JSON.parse(line) } catch (_) {}
+        if (!reply || reply.command === "list") navigator.listPending = false
+        if (Array.isArray(reply?.items)) root.share(reply)
+        else if (reply?.command !== "list") {
+          root.failure = "error"
+          root.popupOpen = true
+        }
+      }
+    }
+  }
+
+  function share(reply) {
+    // Only distribute state, never another widget's editor or popup actions.
+    const peers = root.bar?.moduleWidgets?.(root.moduleName) || []
+    for (const item of peers.includes(root) ? peers : [root, ...peers]) {
+      if (!item) continue
+      if (Array.isArray(reply.themes)) item.availableThemes = reply.themes
+      item.records = reply.items
+    }
+  }
+  function jump(command) {
+    const owner = root.bar && Commons.IpcRegistry.handlerFor(ipc.target)
+    return !!owner && owner.jump(command) === "ok"
+  }
   function refresh() {
-    if (root.bar && !busy) call("list", {})
+    if (root.bar && !busy && !jump("list")) call("list", {})
   }
   function showEditor(row) {
     close()
@@ -65,7 +117,10 @@ BarWidget {
   function call(action, payload) {
     if (busy) return
     failure = ""
-    if (action === "home" || action === "open") close()
+    if (action === "home" || action === "open") {
+      close()
+      if (jump(action === "home" ? "main" : payload.id)) return
+    }
     request.action = action
     request.command = ["/usr/bin/python", "-EsB", helper, action, JSON.stringify(payload)]
     request.running = true
@@ -87,8 +142,7 @@ BarWidget {
       if (!editor.visible && request.action !== "list") root.popupOpen = true
       return
     }
-    availableThemes = response.themes || []
-    records = response.items
+    share(response)
     if (request.action === "list") return
     editor.hide()
     if (request.action === "open" || request.action === "home") close()
@@ -96,15 +150,11 @@ BarWidget {
       archived = false
       Qt.callLater(() => { if (root.bar) root.popupOpen = true })
     }
-    Qt.callLater(() => root.broadcast("refresh"))
   }
-  // Keyboard navigation starts facets outside this widget's request process.
-  Commons.WatchedFile {
-    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omarchy-projects/current"
-    onTextChanged: Qt.callLater(root.refresh)
-  }
+  // The workspace feed drives the active label without another process.
+  // A monitor attached after the first reply also needs the current list.
   Component.onCompleted: {
-    Qt.callLater(refresh)
+    Qt.callLater(() => { if (root.bar && !ipc.enabled && !root.records.length) root.refresh() })
     refreshStyle.restart()
   }
   onArchivedChanged: list.contentY = 0
