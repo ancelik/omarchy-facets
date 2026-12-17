@@ -15,6 +15,7 @@ import traceback
 import registry
 import session
 import themes
+from native import keyrings
 
 STATE = session.RUNTIME / "omarchy-projects"
 SPACE = re.compile(r"proj-([abc]|[a-f0-9]{16})-(\d+)-([1-9]|10)")
@@ -69,10 +70,20 @@ def start(record):
     themes.update(directory, record["theme"])
     control = Path(tempfile.mkdtemp(prefix=project + ".", dir=STATE))
     cmd = session.command(project, control)
+    key = keyrings.prepare(registry.DATA / project)
+    if key:
+        index = cmd.index("--")
+        cmd[index:index] = ["--setenv", "FACETS_UNLOCK", "1"]
     # Detach from the short-lived Quickshell helper. Never forward application
     # output or possible auth URLs to the shell journal.
-    proc = subprocess.Popen(cmd, cwd="/", start_new_session=True, stdin=subprocess.DEVNULL,
+    proc = subprocess.Popen(cmd, cwd="/", start_new_session=True,
+                            stdin=subprocess.PIPE if key else subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if key:
+        # The only cleartext transfer is a short-lived pipe to this facet.
+        with proc.stdin:
+            proc.stdin.write(key)
+        del key
     registry._write(STATE / project, f"{proc.pid} {stamp(proc.pid)} {control.name}".encode())
     for _ in range(100):
         if proc.poll() is not None:

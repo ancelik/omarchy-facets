@@ -19,9 +19,10 @@ Targeted at Omarchy 4.6 with its Lua-based Hyprland configuration, the stock Oma
 | --- | --- |
 | Omarchy shell, Quickshell, Hyprland, UWSM | Bar, shortcuts, workspaces, main facet launchers |
 | Python 3.13+, Bash, Bubblewrap with unprivileged user namespaces, D-Bus | Controller, app sessions, mounts and launcher integration |
-| Foot, GTK 3's `gtk-launch`, GNOME Keyring and its graphical prompt | Terminals, desktop entries and credential storage |
+| Foot, GTK 3's `gtk-launch`, GNOME Keyring, GDBus and `systemd-creds` with user-scoped host encryption | Terminals, desktop entries and private keyring auto-unlock |
+| Folio, xdg-desktop-portal and its GTK fallback | File manager and portal-based file and folder selection |
 | ImageMagick 7 | Validating and resizing facet logos |
-| Optional apps | Google Chrome Stable for browser and web app shortcuts, Folio for files, Plain or Neovim for editing, Gum for the agent chooser, tmux and Herdr for their shortcuts |
+| Optional apps | Google Chrome Stable for browser and web app shortcuts, Plain or Neovim for editing, Gum for the agent chooser, tmux and Herdr for their shortcuts |
 
 Install the apps you use separately. The current launch mappings expect Omarchy’s `/usr/bin/codex` and `/usr/bin/codex-desktop` where available, and Google Antigravity at `~/.local/opt/antigravity/antigravity` or `/opt/antigravity/antigravity`. See [native/launch.py](native/launch.py) for supported commands and [native/route.py](native/route.py) for launcher aliases.
 
@@ -80,13 +81,21 @@ Click the stack immediately before the numbers on either monitor. Edit the examp
 
 The facet shortcuts cycle through Main and all visible facets in menu order, opening them as needed. They wrap around and skip archived facets. On every Hyprland reload, Facets checks each shortcut and leaves occupied combinations alone.
 
-For a different account, switch facets and start a **new** app from the menu. On the tested installation **Codex** starts the terminal agent and **ChatGPT** starts the Codex desktop client. Complete sign-in using the facet's browser. The keyring may prompt for a password. The app and identity provider determine when a login expires.
+For a different account, switch facets and start a **new** app from the menu. On the tested installation **Codex** starts the terminal agent and **ChatGPT** starts the Codex desktop client. Complete sign-in using the facet's browser. The app and identity provider determine when a login expires.
 
 **Super + Ctrl + T** opens Omarchy’s theme picker. A choice on Main changes the system theme. A choice in another facet pins the palette, a still wallpaper when available and the colors of new Foot terminals to that facet. Use the pencil and choose **Follow system theme** to follow Main again. The stock picker initially highlights Main’s theme. The facet editor shows the saved choice.
 
 Window borders, third-party app themes and the separate background picker remain global. The host command `omarchy theme set` calls Omarchy directly and also changes Main. Use the picker or the facet editor for a local change.
 
 **Switch** to keep a facet running. **Close facet** ends its processes after confirmation, so save work first. **Archive** hides a closed facet by changing its metadata. Restore it from **Archived facets**. Rebooting ends running processes. Saved app profiles persist.
+
+## Keyrings and file dialogs
+
+When a facet has no keyring, Facets generates a separate random unlock key and encrypts it with `systemd-creds --user --with-key=host`. It keeps only the encrypted file at `~/.local/share/omarchy-projects/<id>/keyring.cred` on Main. At startup the controller passes the key through a pipe to that facet’s private GNOME Keyring. Apps keep using their usual credential storage.
+
+Keep this file with the facet data. **Auto-unlock depends on the original machine and Linux account.** A reinstall, a different user ID or a lost host encryption key can prevent recovery. Signing in again may be necessary. Processes running as your login on Main have the same access to the decryption service as Facets. Existing user-managed keyrings retain their passwords. If user-scoped encryption is unavailable during first setup, GNOME can still ask you to create a keyring.
+
+On startup each facet without a custom portal preference gets Omarchy’s Folio chooser with GTK fallback. Apps that implement their own dialogs can still show another picker. After upgrading, already-running facets load these defaults the next time you close and reopen them. Save work before closing a facet.
 
 ## What is shared
 

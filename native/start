@@ -42,6 +42,25 @@ x-scheme-handler/codex=chatgpt.desktop
 x-scheme-handler/antigravity=antigravity.desktop
 MIME
 done
+# Seed Omarchy's chooser on this facet's private bus. Respect generic portal
+# preferences too, since a Hyprland-specific file would take precedence.
+portals="$HOME/.config/xdg-desktop-portal"
+if [[ ! -L $HOME/.config && ! -L $portals ]] && mkdir -p "$portals"; then
+  if [[ ! -e $portals/portals.conf && ! -L $portals/portals.conf &&
+        ! -e $portals/hyprland-portals.conf && ! -L $portals/hyprland-portals.conf ]]; then
+    (set -C; cat >"$portals/hyprland-portals.conf" <<'PORTALS'
+[preferred]
+default=hyprland;gtk
+org.freedesktop.impl.portal.FileChooser=folio;gtk
+org.freedesktop.impl.portal.Secret=gnome-keyring
+PORTALS
+    )
+  fi
+fi
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS"
+if [[ ${FACETS_UNLOCK:-} == 1 ]]; then
+  /usr/bin/python -IB /project/native/keyrings.py
+  unset FACETS_UNLOCK
+fi
 exec /usr/bin/python -EsB /project/native/server.py

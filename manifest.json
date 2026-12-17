@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.ancelik.facets",
   "name": "Facets",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "author": "ancelik",
   "description": "Switch every monitor between facets with separate app sign-ins, themes and workspaces while sharing your files.",
   "kinds": [
