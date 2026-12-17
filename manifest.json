@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "io.github.ancelik.facets",
   "name": "Facets",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "author": "ancelik",
-  "description": "Switch every monitor between projects with separate app sign-ins, shared files and native Omarchy workspaces.",
+  "description": "Switch every monitor between facets with separate app sign-ins, themes and workspaces while sharing your files.",
   "kinds": [
     "bar-widget"
   ],
@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Facets",
-    "description": "Project switcher and per-monitor workspace numbers",
+    "description": "Facet switcher and per-monitor workspace numbers",
     "category": "Compositor",
     "allowMultiple": false,
     "defaultSection": "left"

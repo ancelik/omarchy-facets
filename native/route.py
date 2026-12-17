@@ -22,13 +22,20 @@ _SHORTCUTS = {
     "omarchy-launch-signal": ("app", "signal-desktop"),
     "omarchy-launch-spotify": ("desktop", "Spotify.desktop"),
 }
-COMMANDS = (*_SHORTCUTS, "uwsm-app", "omarchy-agent", "omarchy-launch-browser",
+COMMANDS = (*_SHORTCUTS, "uwsm-app", "omarchy-agent", "omarchy-launch-browser", "omarchy-theme-set",
             "omarchy-launch-tui", "omarchy-launch-or-focus-tui", "omarchy-launch-or-focus",
             "omarchy-launch-webapp", "omarchy-launch-or-focus-webapp")
 
 
 def request(name, args):
     """Only redirect known launch forms. System tools use the same helpers."""
+    if name == "omarchy-theme-set":
+        # The shell's image picker calls this by name. Omarchy's headless
+        # installation and refresh jobs must continue to use the system setter.
+        if any(os.environ.get("OMARCHY_THEME_" + flag) == "1"
+               for flag in ("HEADLESS", "OFFLINE", "SKIP_BACKGROUND")):
+            return None
+        return "theme", args
     if name in _SHORTCUTS and not args:
         kind, *values = _SHORTCUTS[name]
         return kind, values
@@ -67,7 +74,7 @@ def deliver(kind, args):
 
     projects.STATE.mkdir(mode=0o700, exist_ok=True)
     with (projects.STATE / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_SH)
+        fcntl.flock(lock, fcntl.LOCK_EX if kind == "theme" else fcntl.LOCK_SH)
         workspace = json.loads(projects.hypr("activeworkspace", "-j"))
         if not isinstance(workspace, dict) or not isinstance(workspace.get("name"), str):
             raise ValueError("Could not identify current workspace")
@@ -76,7 +83,10 @@ def deliver(kind, args):
             raise RuntimeError("Workspace transition in progress")
         if project == "main":
             return False
-        projects.send(project, kind, args)
+        if kind == "theme":
+            projects.pin_theme(project, args)
+        else:
+            projects.send(project, kind, args)
         return True
 
 
@@ -91,8 +101,9 @@ def main(name, args):
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
             # A failed project launch must never silently open the host profile.
             # No untrusted title, URL, app ID or error text in notifications.
-            subprocess.run(["/usr/bin/omarchy-notification-send", "Facets",
-                            "Couldn’t launch this app in the project. Check that the project is open and the app is available."],
+            message = ("Couldn’t apply this theme to the active facet." if target[0] == "theme" else
+                       "Couldn’t launch this app. Check that the facet is open and the app is available.")
+            subprocess.run(["/usr/bin/omarchy-notification-send", "Facets", message],
                            timeout=5, check=False)
             return 1
     # Preserve the original argument vector and avoid looking up our alias again.

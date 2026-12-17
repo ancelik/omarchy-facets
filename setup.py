@@ -11,7 +11,7 @@ from native.route import COMMANDS
 
 
 ROOT = Path(__file__).resolve().parent
-MENU = ("uwsm-app", "omarchy-launch-tui", "omarchy-agent")
+MENU = ("uwsm-app", "omarchy-launch-tui", "omarchy-agent", "omarchy-theme-set")
 
 
 def include(plugin_id):
@@ -87,7 +87,7 @@ def setup(install, apply):
         start += b"\n"
     original = start + end
     if re.search(rb"omarchy-projects|projects\.lua|native\.projects", original, re.I):
-        raise ValueError(f"Existing, modified or duplicate project integration in {bindings}")
+        raise ValueError(f"Existing, modified or duplicate Facets integration in {bindings}")
     after = before if marker else before + block
     if not install:
         after = original
@@ -116,10 +116,11 @@ def setup(install, apply):
     for path in changes:
         print(f"  {path}")
     if install:
-        print("Project apps can edit shared files. Opening a project can create empty")
+        print("Facet apps can edit shared files. Opening a facet can create empty")
         print("mount-point directories for private app and credential storage in your home.")
         print("See session.py for the paths and README.md for the account boundaries.")
-    print("These aliases route menu and shortcut launches by workspace. No bar changes or reloads.")
+        print("On reload, Facets adds Super+Page Up/Down only where free.")
+    print("These aliases route app launches and theme choices by facet. No bar changes or reloads.")
     if not apply:
         print("Preview only. Add --apply to approve these changes.")
         return

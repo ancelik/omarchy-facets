@@ -10,6 +10,21 @@ local prefix = os.getenv("HOME") .. "/.local/state/omarchy-projects/bin:"
 local path = os.getenv("PATH") or "/usr/bin"
 if path:sub(1, #prefix) ~= prefix then hl.env("PATH", prefix .. path) end
 
+-- Inspect the completed configuration outside the compositor. Hyprland's
+-- Lua API cannot enumerate bindings and synchronous self-IPC would block it.
+local controller = '/usr/bin/python -EsB "$HOME/.config/omarchy/plugins/io.github.ancelik.facets/projects.py" '
+local shortcuts = {
+  next = {"SUPER + Page_Down", "Next facet"},
+  previous = {"SUPER + Page_Up", "Previous facet"},
+}
+function P.bind_facet(action)
+  local row = shortcuts[action]
+  if not row then return end
+  o.bind(row[1], row[2], controller .. action)
+  shortcuts[action] = nil
+end
+hl.timer(function() hl.exec_cmd(controller .. "bindings") end, {type="oneshot", timeout=150})
+
 local function valid(id)
   return id and (id:match("^[abc]$") or (#id == 16 and id:match("^[0-9a-f]+$")))
 end
@@ -31,10 +46,19 @@ function M.workspace_id(m, slot)
   return target(group(m.active_workspace), m, slot)
 end
 
-local last = {}
+local last, named_main = {}, {}
 local desktop, positions = nil, {}
 local function display(m, id, slot)
   local dest = target(id, m, slot)
+  -- A user-defined Main workspace has no slot number. Restore it only if
+  -- it still exists on this monitor. Never recreate it or move its windows.
+  if id == "main" and named_main[m.name] then
+    local previous = hl.get_workspace(named_main[m.name])
+    if previous and previous.monitor and previous.monitor.name == m.name then
+      dest = named_main[m.name]
+    end
+    named_main[m.name] = nil
+  end
   local existing = hl.get_workspace(dest)
   if existing and existing.monitor and existing.monitor.name ~= m.name then
     hl.dispatch(hl.dsp.workspace.move({workspace=tostring(dest), monitor=m.name}))
@@ -55,7 +79,10 @@ function P.show(id, slots, focus)
   for _,m in ipairs(hl.get_monitors()) do
     if not m.is_mirror and slots[m.name] then
       local prev = group(m.active_workspace)
-      if prev ~= "main" then
+      if prev == "main" then
+        local w = m.active_workspace
+        named_main[m.name] = w and not w.id and not w.special and ("name:" .. w.name) or nil
+      else
         last[prev] = last[prev] or {}
         last[prev][m.name] = "name:" .. m.active_workspace.name
       end

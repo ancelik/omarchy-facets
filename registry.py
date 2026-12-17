@@ -1,4 +1,4 @@
-"""Project metadata lives outside the writable desktop homes. Caller holds the lock."""
+"""Facet metadata lives outside the writable desktop homes. Caller holds the lock."""
 import hashlib
 import json
 import os
@@ -176,8 +176,20 @@ def initialize():
     if not marker.exists():
         for project_id, color in _default_colors():
             if not (DATA / project_id).exists():
-                _commit(_new(project_id, "Project " + project_id.upper(), color))
-        _write(marker, b"1\n")
+                _commit(_new(project_id, "Facet " + project_id.upper(), color))
+        _write(marker, b"2\n")
+    elif _read(marker, 16) == b"1\n":
+        # Upgrade only the original example names. Preserve custom names and
+        # never take a name that belongs to another (even archived) facet.
+        items = records()
+        taken = {item["name"].casefold() for item in items}
+        for item in items:
+            key = item["id"]
+            name = "Facet " + key.upper()
+            if (key in DEFAULTS and item["name"] == "Project " + key.upper()
+                    and name.casefold() not in taken):
+                _commit(dict(_load(key), name=name))
+        _write(marker, b"2\n")
 
 
 def records():

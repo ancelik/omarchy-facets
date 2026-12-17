@@ -1,15 +1,15 @@
 # Facets for Omarchy
 
-Keep different work accounts signed in on the same Linux desktop. Pick a project on the bar and every monitor switches to that project's workspaces. Start Codex, Antigravity or Chrome from the Omarchy menu to use that project's app data. Your files stay where they are.
+Keep different work accounts signed in on the same Linux desktop. Pick a facet on the bar and every monitor switches to that facet's workspaces. Start Codex, Antigravity or Chrome from the Omarchy menu to use that facet's app data. Your files stay where they are.
 
-<p align="center"><img src="preview.png" alt="Facets on the Omarchy bar with workspace 3 active and a menu of three example projects" width="460"></p>
+<p align="center"><img src="preview.png" alt="Facets on the Omarchy bar with workspace 3 active and a menu of three example facets" width="460"></p>
 
-- **One login and one set of files.** Projects share the home folder, mounted drives, clipboard and network. The same document is editable from every project.
-- **Separate app profiles.** Each project has its own app settings, browser state, D-Bus session and keyring. Switching keeps apps open in the background.
-- **Native workspaces.** Keep ten slots per monitor, the normal Super shortcuts and a single Omarchy bar. Each display remembers its last slot in each project for the session.
-- **Project identity.** Choose a name, color and optional local PNG, JPEG or WebP logo. Follow the system theme or set a per-project shell palette and still wallpaper.
+- **One login and one set of files.** Facets share the home folder, mounted drives, clipboard and network. The same document is editable from every facet.
+- **Separate app profiles.** Each facet has its own app settings, browser state, D-Bus session and keyring. Switching keeps apps open in the background.
+- **Native workspaces.** Keep ten slots per monitor, the normal Super shortcuts and a single Omarchy bar. Each display remembers its last slot in each facet for the session.
+- **Appearance.** Choose a name, color and optional local PNG, JPEG or WebP logo. Follow the system theme or set a per-facet shell palette and still wallpaper.
 
-Facets helps prevent account mix-ups between trusted apps. **It is not a security boundary.** Every project can change the same documents. Read [what is shared](#what-is-shared) before using it for work.
+Facets helps prevent account mix-ups. **Use it with trusted apps only.** Every facet can change the same documents. Read [what is shared](#what-is-shared) before using it for work.
 
 ## Requirements
 
@@ -17,10 +17,10 @@ Targeted at Omarchy 4.6 with its Lua-based Hyprland configuration, the stock Oma
 
 | Component | Used for |
 | --- | --- |
-| Omarchy shell, Quickshell, Hyprland, UWSM | Bar, shortcuts, workspaces, main desktop launchers |
+| Omarchy shell, Quickshell, Hyprland, UWSM | Bar, shortcuts, workspaces, main facet launchers |
 | Python 3.13+, Bash, Bubblewrap with unprivileged user namespaces, D-Bus | Controller, app sessions, mounts and launcher integration |
 | Foot, GTK 3's `gtk-launch`, GNOME Keyring and its graphical prompt | Terminals, desktop entries and credential storage |
-| ImageMagick 7 | Validating and resizing project logos |
+| ImageMagick 7 | Validating and resizing facet logos |
 | Optional apps | Google Chrome Stable for browser and web app shortcuts, Folio for files, Plain or Neovim for editing, Gum for the agent chooser, tmux and Herdr for their shortcuts |
 
 Install the apps you use separately. The current launch mappings expect Omarchy’s `/usr/bin/codex` and `/usr/bin/codex-desktop` where available, and Google Antigravity at `~/.local/opt/antigravity/antigravity` or `/opt/antigravity/antigravity`. See [native/launch.py](native/launch.py) for supported commands and [native/route.py](native/route.py) for launcher aliases.
@@ -45,45 +45,59 @@ Install the apps you use separately. The current launch mappings expect Omarchy�
    hyprctl configerrors
    ```
 
-3. Once the configuration check is clear, enable the widget. It replaces Omarchy’s built-in workspace row with the project button and workspace numbers together.
+3. Check the command used by Omarchy’s theme picker.
+
+   ```sh
+   bash -lc 'readlink -f "$(type -P omarchy-theme-set)"'
+   ```
+
+   It should resolve to `~/.config/omarchy/plugins/io.github.ancelik.facets/native/route.py`. If it resolves to the system setter, use the facet editor until `~/.local/bin` comes before the system directories in your login shell’s PATH.
+
+4. Once the configuration check is clear, enable the widget. It replaces Omarchy’s built-in workspace row with the facet button and workspace numbers together.
 
    ```sh
    omarchy plugin enable io.github.ancelik.facets
    ```
 
-The setup script backs up `bindings.lua` under `~/.local/state/omarchy-projects/backups/` and appends a marked include of [native/projects.lua](native/projects.lua). It creates links to the launcher router in `~/.local/state/omarchy-projects/bin/`, prepended to Hyprland's search path. Links for `uwsm-app`, `omarchy-launch-tui` and `omarchy-agent` also go in `~/.local/bin/` for login-shell menu launches. Main desktop requests delegate to system commands. The script refuses to replace existing launchers. No setup command downloads applications or requires root.
+The setup script backs up `bindings.lua` under `~/.local/state/omarchy-projects/backups/` and appends a marked include of [native/projects.lua](native/projects.lua). It creates links to the launcher router in `~/.local/state/omarchy-projects/bin/`, prepended to Hyprland's search path. Links for `uwsm-app`, `omarchy-launch-tui`, `omarchy-agent` and `omarchy-theme-set` also go in `~/.local/bin/` for login-shell menu launches. Main facet requests delegate to system commands. The script refuses to replace existing launchers. No setup command downloads applications or requires root.
 
 ## Usage
 
-Click the stack immediately before the numbers on either monitor. Edit the example projects with the pencil, or choose **New project**. Select a project and check its badge before signing in. **Main desktop** returns to your existing windows.
+Click the stack immediately before the numbers on either monitor. Edit the example facets with the pencil, or choose **New facet**. Select a facet and check its badge before signing in. **Main facet** returns to your existing windows.
 
 | Control | Action |
 | --- | --- |
+| Super + Page Down / Page Up | Next / previous facet on all monitors |
+| Super + Ctrl + T | Pick a theme for the active facet |
 | Super + Space | Start an app from the Omarchy menu |
 | Super + Enter | Open a terminal in the shared `~/Work` folder |
-| Super + Shift + B | Open the project's Chrome profile |
-| Super + 1 through 0 | Select a project workspace on the focused display |
+| Super + Shift + B | Open the facet's Chrome profile |
+| Super + 1 through 0 | Select a facet workspace on the focused display |
 | Super + Shift + number | Move the focused window to that slot |
-| Super + Tab or Super + wheel | Cycle workspaces in the current project |
+| Super + Tab or Super + wheel | Cycle workspaces in the current facet |
 | Super + L | Cycle the layout |
-| Super + S | Toggle the project's scratchpad |
+| Super + S | Toggle the facet's scratchpad |
 
-For a different account, switch projects and start a **new** app from the menu. On the tested installation **Codex** starts the terminal agent and **ChatGPT** starts the Codex desktop client. Complete sign-in using the project's browser. The keyring may prompt for a password. The app and identity provider determine when a login expires.
+The facet shortcuts cycle through Main and all visible facets in menu order, opening them as needed. They wrap around and skip archived facets. On every Hyprland reload, Facets checks each shortcut and leaves occupied combinations alone.
 
-A pinned theme changes the shell's palette, a still background when available and new Foot terminals. The main desktop's saved theme stays intact. Global preferences, window decorations and third-party app themes may still follow the system.
+For a different account, switch facets and start a **new** app from the menu. On the tested installation **Codex** starts the terminal agent and **ChatGPT** starts the Codex desktop client. Complete sign-in using the facet's browser. The keyring may prompt for a password. The app and identity provider determine when a login expires.
 
-**Switch** to keep a project running. **Close desktop** ends its processes after confirmation, so save work first. **Archive** hides a closed project by changing its metadata. Restore it from **Archived projects**. Rebooting ends running processes. Saved app profiles persist.
+**Super + Ctrl + T** opens Omarchy’s theme picker. A choice on Main changes the system theme. A choice in another facet pins the palette, a still wallpaper when available and the colors of new Foot terminals to that facet. Use the pencil and choose **Follow system theme** to follow Main again. The stock picker initially highlights Main’s theme. The facet editor shows the saved choice.
+
+Window borders, third-party app themes and the separate background picker remain global. The host command `omarchy theme set` calls Omarchy directly and also changes Main. Use the picker or the facet editor for a local change.
+
+**Switch** to keep a facet running. **Close facet** ends its processes after confirmation, so save work first. **Archive** hides a closed facet by changing its metadata. Restore it from **Archived facets**. Rebooting ends running processes. Saved app profiles persist.
 
 ## What is shared
 
-- Main and projects see the same ordinary files, including hidden files in your repositories. Edits, moves and deletions affect every project. Mounted storage under `/mnt`, `/media`, `/srv` and `/run/media/$USER` is available at startup. Close and reopen a project if a newly connected drive does not appear.
+- Main and facets see the same ordinary files, including hidden files in your repositories. Edits, moves and deletions affect every facet. Mounted storage under `/mnt`, `/media`, `/srv` and `/run/media/$USER` is available at startup. Close and reopen a facet if a newly connected drive does not appear.
 - [session.py](session.py) binds the real home, then mounts private directories over selected paths such as `.config`, `.local`, `.cache`, `.codex`, `.gemini`, `.ssh` and `.gnupg`. First use can create empty mount-point directories on Main. Symlinked mount points are refused. Some existing standalone credential files are also masked. Tools that replace those files by renaming may fail. A new standalone file outside a private directory, shell startup scripts and secrets in a repository's `.env` can be shared.
-- Project settings and logos live under `~/.local/share/omarchy-projects/<id>/profile/` on Main. Private app data lives in the adjacent `home/` directory. Treat both as sensitive. Host processes can access these files.
-- Project routing covers supported new launches. Existing dock windows, custom scripts, host terminals, administrative tools, the global Agents account manager and system trays can still use host accounts. Some X11-only apps and apps needing desktop portals, audio devices or a host user service may not work. The Wayland display and clipboard are shared.
+- Facet settings and logos live under `~/.local/share/omarchy-projects/<id>/profile/` on Main. Private app data lives in the adjacent `home/` directory. Treat both as sensitive. Host processes can access these files.
+- Facet routing covers supported new launches. Existing dock windows, custom scripts, host terminals, administrative tools, the global Agents account manager and system trays can still use host accounts. Some X11-only apps and apps needing desktop portals, audio devices or a host user service may not work. The Wayland display and clipboard are shared.
 
 ## Updates and removal
 
-Before changing the integration, return to Main, save your work and close each running project from its editor. Review changes with `omarchy plugin update io.github.ancelik.facets`. For updates, run the setup preview again, apply any new integration changes you accept and reload Hyprland.
+Before changing the integration, return to Main, save your work and close each running facet from its editor. Review changes with `omarchy plugin update io.github.ancelik.facets`. For updates, run the setup preview again, apply any new integration changes you accept and reload Hyprland.
 
 To remove Facets, run the uninstall preview while the plugin is still installed. If the plan is correct, apply it before removing the plugin itself.
 
@@ -97,7 +111,7 @@ cd ~
 omarchy plugin remove io.github.ancelik.facets
 ```
 
-Removing the active clone restores Omarchy’s stock workspace widget. If needed, run `omarchy plugin enable omarchy.workspaces`. Uninstall only removes the marked include and matching launcher links. It leaves backups, documents and project profiles in place. Disabling the bar widget alone leaves the native integration active.
+Removing the active clone restores Omarchy’s stock workspace widget. If needed, run `omarchy plugin enable omarchy.workspaces`. Uninstall only removes the marked include and matching launcher links. It leaves backups, documents and facet profiles in place. Disabling the bar widget alone leaves the native integration active.
 
 ## Troubleshooting and tests
 
@@ -116,4 +130,4 @@ lua tests/workspaces.lua
 
 ## License
 
-[MIT](LICENSE). The workspace indicator adapts [Omarchy's built-in Workspaces widget](https://github.com/omacom/omarchy/blob/main/shell/plugins/bar/widgets/Workspaces.qml). Its upstream MIT notice is included. The preview shows fictional projects.
+[MIT](LICENSE). The workspace indicator adapts [Omarchy's built-in Workspaces widget](https://github.com/omacom/omarchy/blob/main/shell/plugins/bar/widgets/Workspaces.qml). Its upstream MIT notice is included. The preview uses fictional company names.

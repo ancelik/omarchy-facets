@@ -31,7 +31,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_defaults_once_and_creation_order(self):
         items = registry.records()
-        self.assertEqual([row["name"] for row in items], ["Project A", "Project B", "Project C"])
+        self.assertEqual([row["name"] for row in items], ["Facet A", "Facet B", "Facet C"])
         self.assertEqual([row["id"] for row in items], list("abc"))
         for path in [self.data, self.data / "a", self.data / "a/home", self.data / "a/profile"]:
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700)
@@ -41,6 +41,19 @@ class RegistryTests(unittest.TestCase):
         items[0] = self.save(id="a", name="New name")
         registry.initialize()
         self.assertEqual(registry.records(), [*items, new])
+
+    def test_old_examples_renamed_once_without_overwriting_custom_profiles(self):
+        a = self.save(id="a", name="Project Apollo", theme="jade-horse", logo=self.image("png").as_uri())
+        b = self.save(id="b", name="Project B", theme="starship")
+        c = self.save(id="c", name="Project C")
+        other = self.save(name="facet c")
+        marker = self.data / ".initialized"
+        marker.write_bytes(b"1\n")
+        registry.initialize()
+        self.assertEqual(registry.records(), [a, dict(b, name="Facet B"), c, other])
+        self.save(id="b", name="Project B")
+        registry.initialize()
+        self.assertEqual(registry.records()[1]["name"], "Project B")
 
     def test_palette_colors_seeded_once_with_individual_fallback(self):
         fallback = ["#7AA2F7", "#9ECE6A", "#BB9AF7"]
@@ -97,7 +110,7 @@ class RegistryTests(unittest.TestCase):
         self.save(name=markup)
         self.assertEqual(registry.records()[-1]["name"], markup)
         for name in ["  ", None, "name\t", "line\nbreak", "a\u202eb", "a\u2067b",
-                     "x" * 41, "PROJECT a ", "a\x00b"]:
+                     "x" * 41, "FACET a ", "a\x00b"]:
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "^invalid$"):
                 self.save(name=name)
         self.save(name="Été")

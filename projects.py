@@ -46,7 +46,7 @@ def process(project):
 
 def send(project, kind, args):
     if not process(project):
-        raise RuntimeError("Project offline")
+        raise RuntimeError("Facet offline")
     fields = (STATE / project).read_text().split()
     if len(fields) != 3 or not re.fullmatch(re.escape(project) + r"\.[a-z0-9_]+", fields[2]):
         raise RuntimeError("Close the previous desktop before continuing")
@@ -57,7 +57,7 @@ def send(project, kind, args):
         with conn.makefile("rb") as stream:
             reply = json.loads(stream.readline(1024))
         if reply.get("ok") is not True:
-            raise RuntimeError("Project command failed")
+            raise RuntimeError("Facet command failed")
 
 
 def start(record):
@@ -82,7 +82,7 @@ def start(record):
             return
         except (FileNotFoundError, ConnectionRefusedError):
             time.sleep(0.05)
-    raise RuntimeError("Project did not become ready")
+    raise RuntimeError("Facet did not become ready")
 
 
 def context(workspace):
@@ -144,7 +144,7 @@ def selected():
     return marker.read_text().strip() if marker.is_file() else "main"
 
 
-def style(record=None):
+def style(record=None, *, strict=False):
     directory = STATE / (record["id"] + ".theme") if record and record["theme"] else None
     marker = STATE / "pinned"
     if directory is not None or marker.exists() and marker.read_text():
@@ -157,6 +157,22 @@ def style(record=None):
         except (subprocess.SubprocessError, OSError):
             with (STATE / "projects.log").open("a") as log:
                 log.write("Could not refresh the shell theme.\n")
+            if strict:
+                raise
+
+
+def pin_theme(project, args):
+    """Called under the switch lock by the native picker, only outside Main."""
+    if len(args) != 1 or not process(project):
+        raise ValueError("No active facet or theme")
+    slug = args[0].lower().replace(" ", "-")
+    if slug not in themes.choices():
+        raise ValueError("Unavailable theme")
+    item = next((r for r in registry.records() if r["id"] == project and not r["archived"]), None)
+    if not item:
+        raise ValueError("Unknown facet")
+    themes.update(STATE / (project + ".theme"), slug)
+    style(registry.save(dict(item, theme=slug)), strict=True)
 
 
 def launch(project):
@@ -164,7 +180,7 @@ def launch(project):
         raise ValueError("Invalid ID")
     record = next((r for r in registry.records() if r["id"] == project and not r["archived"]), None)
     if not record:
-        raise ValueError("Unknown project")
+        raise ValueError("Unknown facet")
     start(record)
     switch(project)
     style(record)
@@ -173,6 +189,34 @@ def launch(project):
 def main_desktop():
     switch("main")
     style()
+
+
+def cycle(delta):
+    order = ["main", *(r["id"] for r in registry.records() if not r["archived"])]
+    if len(order) == 1:
+        return
+    target = order[(order.index(selected()) + delta) % len(order)]
+    if target == "main":
+        main_desktop()
+    else:
+        launch(target)
+
+
+def bind_shortcuts():
+    # Hyprland has no Lua binding-list API. Check after the entire config
+    # loads, including user binds following the Facets include.
+    bindings = json.loads(hypr("binds", "-j"))
+    if not isinstance(bindings, list) or not all(isinstance(b, dict) and
+            {"modmask", "key", "keycode"} <= b.keys() for b in bindings):
+        raise ValueError("Cannot check key bindings")
+    for action, code, aliases in (
+        ("previous", 112, {"pageup", "prior", "sunpageup", "0xff55", "code:112"}),
+        ("next", 117, {"pagedown", "next", "sunpagedown", "0xff56", "code:117"}),
+    ):
+        if not any(b["modmask"] == 64 and (
+                b["keycode"] == code or b.get("catch_all") or
+                re.sub(r"[_ ]", "", b["key"].lower()) in aliases) for b in bindings):
+            hypr("eval", f'if o and o.projects then o.projects.bind_facet("{action}") end')
 
 
 def close_desktop(project):
@@ -188,6 +232,9 @@ def close_desktop(project):
 
 
 def request(action, payload):
+    if action == "bindings":
+        bind_shortcuts()
+        return {}
     registry.initialize()
     if action == "preview":
         return {"png": base64.b64encode(registry._image(payload["logo"])).decode("ascii")}
@@ -208,13 +255,16 @@ def request(action, payload):
                 style(item)
     elif action == "home":
         main_desktop()
+    elif action in ("next", "previous"):
+        cycle(1 if action == "next" else -1)
+        return {}
     elif action != "list":
         project = payload["id"]
         record = next(r for r in registry.records() if r["id"] == project)
         if action == "restore" and record["archived"]:
             registry.restore(project)
         elif record["archived"]:
-            raise ValueError("Archived project")
+            raise ValueError("Archived facet")
         elif action == "open":
             launch(project)
         elif action == "stop":
@@ -240,6 +290,9 @@ def main():
     except Exception as exc:
         with (STATE / "projects.log").open("a") as log:
             traceback.print_exc(file=log)
+        if action in ("next", "previous"):
+            subprocess.run(["/usr/bin/omarchy-notification-send", "Facets",
+                            "Couldn’t switch facets. Check the Facets log."], timeout=5, check=False)
         error = str(exc) if str(exc) in ("invalid", "badLogo") else (
             "error" if action in ("open", "home") else "failed")
         print(json.dumps({"error": error}))

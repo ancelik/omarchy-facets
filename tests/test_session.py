@@ -148,6 +148,67 @@ class ProjectSessionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.real_show(key, {monitor: number}, monitor)
 
+    def test_facet_shortcuts_match_menu_order_wrap_and_skip_archived(self):
+        registry.archive("b")
+        for action, target in [("next", "a"), ("next", "c"), ("next", "main"),
+                               ("previous", "c"), ("previous", "a"), ("previous", "main")]:
+            projects.request(action, {})
+            self.assertEqual(projects.selected(), target)
+            self.assertEqual([group for group, slot in self.contexts()], [target] * 2)
+        self.assertEqual(self.contexts(), [("main", 7), ("main", 3)])
+        registry.archive("a")
+        registry.archive("c")
+        self.show.reset_mock()
+        projects.request("next", {})
+        self.show.assert_not_called()
+
+    def test_shortcuts_skip_existing_symbols_codes_and_ambiguous_bindings(self):
+        for key, code, mask, free in [
+            ("Prior", 0, 64, ["next"]), ("PAGE_UP", 0, 64, ["next"]),
+            ("Next", 0, 64, ["previous"]), ("Page_Down", 0, 64, ["previous"]),
+            ("", 112, 64, ["next"]), ("", 117, 64, ["previous"]),
+            ("Next", 0, 65, ["previous", "next"]),
+        ]:
+            with patch.object(projects, "hypr", return_value=json.dumps([
+                    dict(key=key, keycode=code, modmask=mask)])) as hypr:
+                projects.bind_shortcuts()
+                self.assertEqual(hypr.call_args_list[0].args, ("binds", "-j"))
+                self.assertEqual([c.args for c in hypr.call_args_list[1:]], [
+                    ("eval", f'if o and o.projects then o.projects.bind_facet("{a}") end') for a in free])
+        with patch.object(projects, "hypr", return_value='[{}]') as hypr:
+            with self.assertRaises(ValueError):
+                projects.bind_shortcuts()
+            self.assertEqual(hypr.call_count, 1)
+
+    def test_picker_then_keyboard_preserves_main_and_inheritance(self):
+        self.mark_running("a")
+        self.mark_running("b")
+        projects.request("next", {})
+        before = registry.records()
+        with patch.object(projects.themes, "choices", return_value=["jade-horse"]), \
+             patch.object(projects.themes, "apply") as apply:
+            projects.pin_theme("a", ["Jade Horse"])
+            self.assertEqual(registry.records(), [dict(before[0], theme="jade-horse"), *before[1:]])
+            apply.assert_called_once_with(self.state / "a.theme")
+            projects.request("next", {})
+            apply.assert_called_with(None)
+            projects.request("previous", {})
+            apply.assert_called_with(self.state / "a.theme")
+            projects.request("previous", {})
+            apply.assert_called_with(None)
+            self.assertEqual(projects.selected(), "main")
+            projects.request("style", {})
+            self.assertEqual(projects.themes.update.call_args_list[-2].args, (self.state / "a.theme", "jade-horse"))
+            self.assertEqual(projects.themes.update.call_args_list[-1].args, (self.state / "b.theme", ""))
+            projects.request("next", {})
+            projects.request("save", before[0])
+            apply.assert_called_with(None)
+            self.assertEqual(registry.records(), before)
+            for args in (["bad-theme"], [], ["jade-horse", "starship"]):
+                with self.assertRaises(ValueError):
+                    projects.pin_theme("a", args)
+            self.assertEqual(registry.records(), before)
+
     def test_switch_restores_separate_slots_across_both_monitors(self):
         projects.switch("a")
         self.assertEqual(self.contexts(), [("a", 1), ("a", 1)])

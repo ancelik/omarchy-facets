@@ -39,6 +39,8 @@ class ProjectUiTests(unittest.TestCase):
         folder = ROOT / "i18n"
         expected = json.loads(Path("/usr/share/omarchy/default/i18n/locales.json").read_text())
         english = json.loads((folder / "en.json").read_text())
+        self.assertEqual(english["title"], "Facets")
+        self.assertNotRegex(" ".join(english.values()), r"(?i)\bprojects?\b")
         for language in expected:
             catalog = json.loads((folder / (language + ".json")).read_text())
             self.assertEqual(english.keys(), catalog.keys())

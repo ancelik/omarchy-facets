@@ -50,9 +50,10 @@ class SetupTests(unittest.TestCase):
         self.assertIn(b"io.open", installed)
         self.assertEqual(self.bindings.stat().st_mode & 0o777, 0o640)
         self.assertEqual({f.name for f in self.menu.iterdir()},
-                         {"uwsm-app", "omarchy-launch-tui", "omarchy-agent"})
+                         {"uwsm-app", "omarchy-launch-tui", "omarchy-agent", "omarchy-theme-set"})
         links = list((self.state / "bin").iterdir()) + list(self.menu.iterdir())
         self.assertIn(self.state / "bin/omarchy-launch-terminal", links)
+        self.assertIn(self.state / "bin/omarchy-theme-set", links)
         self.assertTrue(all(p.readlink() == self.plugin / "native/route.py" for p in links))
         self.assertIn("No changes", self.cli("install", "--apply"))
         self.assertIn("Preview", self.cli("uninstall"))

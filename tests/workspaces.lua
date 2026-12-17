@@ -52,6 +52,17 @@ hl.dsp.focus=function(spec)
   end
 end
 dofile("native/projects.lua")
+local added = {}
+o.bind = function(key, label, command)
+  assert(not added[key] and not bindings[key])
+  added[key] = command
+end
+o.projects.bind_facet("previous")
+o.projects.bind_facet("previous")
+o.projects.bind_facet("next")
+o.projects.bind_facet("invalid")
+assert(added["SUPER + Page_Up"]:find('projects.py" previous', 1, true))
+assert(added["SUPER + Page_Down"]:find('projects.py" next', 1, true))
 local function view(id, a, b)
   o.projects.show(id, {["DP-1"]=a,["DP-2"]=b}, "DP-1")
   assert(focused==left)
@@ -78,4 +89,16 @@ assert(left.active_workspace.id==2 and right.active_workspace.id==13)
 assert(M.workspace_id(right,10)==20)
 bindings["SUPER + S"]()
 assert(focused.panel=="scratchpad")
+local custom = space(right, nil)
+custom.name = "custom-workspace"
+work[#work+1] = custom
+right.active_workspace = custom
+view("a", 1, 2)
+view("b", 3, 5)
+view("main", 2, 1)
+assert(right.active_workspace == custom and left.active_workspace.id == 2)
+view("a", 1, 1)
+custom.monitor = left
+view("main", 2, 1)
+assert(right.active_workspace.id == 11 and custom.monitor == left)
 print("Two-output Lua navigation checks passed")

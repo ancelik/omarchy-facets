@@ -19,6 +19,8 @@ class RouteTest(unittest.TestCase):
         self.projects.selected.return_value = "b"
         self.enterContext(patch.dict(sys.modules, projects=self.projects))
         self.enterContext(patch.dict(os.environ, XDG_RUNTIME_DIR="/test"))
+        for flag in ("HEADLESS", "OFFLINE", "SKIP_BACKGROUND"):
+            os.environ.pop("OMARCHY_THEME_" + flag, None)
         self.execute = self.enterContext(patch.object(os, "execv"))
         self.notify = self.enterContext(patch.object(route.subprocess, "run"))
         self.lock = self.enterContext(patch.object(fcntl, "flock"))
@@ -48,7 +50,7 @@ class RouteTest(unittest.TestCase):
             ("omarchy-launch-signal", [], "app", ["signal-desktop"]),
             ("omarchy-launch-spotify", [], "desktop", ["Spotify.desktop"]),
         ]
-        self.assertEqual({case[0] for case in cases}, set(route.COMMANDS))
+        self.assertEqual({case[0] for case in cases} | {"omarchy-theme-set"}, set(route.COMMANDS))
         for name, args, kind, payload in cases:
             with self.subTest(name=name, args=args):
                 self.projects.send.reset_mock()
@@ -56,6 +58,34 @@ class RouteTest(unittest.TestCase):
                 self.projects.send.assert_called_once_with("b", kind, payload)
         self.execute.assert_not_called()
         self.notify.assert_not_called()
+
+    def test_native_theme_picker_pins_only_active_facet_under_exclusive_lock(self):
+        with patch.dict(os.environ, OMARCHY_THEME_WAIT="1"):
+            self.assertEqual(route.main("omarchy-theme-set", ["jade-horse"]), 0)
+        self.assertEqual(self.lock.call_args.args[1], fcntl.LOCK_EX)
+        self.projects.pin_theme.assert_called_once_with("b", ["jade-horse"])
+        self.projects.send.assert_not_called()
+        self.execute.assert_not_called()
+        self.projects.pin_theme.side_effect = ValueError("bad theme")
+        self.assertEqual(route.main("omarchy-theme-set", ["unknown"]), 1)
+        self.projects.selected.return_value = "main"
+        self.assertEqual(route.main("omarchy-theme-set", ["starship"]), 1)
+        self.execute.assert_not_called()
+
+    def test_main_and_maintenance_use_system_setter(self):
+        cmd = "/usr/bin/omarchy-theme-set"
+        self.projects.context.return_value = ("main", 3)
+        self.projects.selected.return_value = "main"
+        route.main("omarchy-theme-set", ["Starship"])
+        self.execute.assert_called_once_with(cmd, [cmd, "Starship"])
+        self.projects.hypr.reset_mock()
+        for flag in ("HEADLESS", "OFFLINE", "SKIP_BACKGROUND"):
+            self.execute.reset_mock()
+            with patch.dict(os.environ, {"OMARCHY_THEME_" + flag: "1"}):
+                route.main("omarchy-theme-set", ["starship"])
+                self.execute.assert_called_once_with(cmd, [cmd, "starship"])
+        self.projects.hypr.assert_not_called()
+        self.projects.pin_theme.assert_not_called()
 
     def test_shared_lock_spans_lookup_and_delivery(self):
         lock = (self.projects.STATE / "lock").open.return_value.__enter__.return_value

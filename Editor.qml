@@ -51,8 +51,11 @@ Window {
   function save() {
     if (!canSave) return
     errorMessage = ""
-    submit("save", { id: original ? original.id : "", name: nameField.text.trim(),
-                     color: hex, logo: logo, theme: themePicker.value })
+    const payload = { id: original ? original.id : "", name: nameField.text.trim(),
+                      color: hex, logo: logo }
+    // A native theme choice may have landed while this editor was open.
+    if (!original || themePicker.value !== original.theme) payload.theme = themePicker.value
+    submit("save", payload)
   }
 
   function back() {

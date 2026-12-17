@@ -97,7 +97,15 @@ BarWidget {
     }
     Qt.callLater(() => root.broadcast("refresh"))
   }
-  Component.onCompleted: Qt.callLater(refresh)
+  // Keyboard navigation starts facets outside this widget's request process.
+  Commons.WatchedFile {
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/omarchy-projects/current"
+    onTextChanged: Qt.callLater(root.refresh)
+  }
+  Component.onCompleted: {
+    Qt.callLater(refresh)
+    refreshStyle.restart()
+  }
   onPopupOpenChanged: if (popupOpen && !failure) refresh()
 
   Process {
