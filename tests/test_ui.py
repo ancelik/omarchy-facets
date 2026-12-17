@@ -2,6 +2,7 @@ import base64
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,7 +19,8 @@ class ProjectUiTests(unittest.TestCase):
         tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(registry, "DATA", tmp / "data"))
         before = projects.request("list", {})
-        icon = Path("/usr/share/omarchy/themes/starship/preview.png")
+        icon = tmp / "sample.png"
+        subprocess.run(["/usr/bin/magick", "-size", "16x16", "xc:orange", str(icon)], check=True)
         result = projects.request("preview", {"logo": icon.as_uri()})
         self.assertTrue(result["png"].startswith("iVBORw0KGgo"))
         self.assertLess(len(base64.b64decode(result["png"])), 300000)

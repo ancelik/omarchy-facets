@@ -13,7 +13,7 @@ Facets helps prevent account mix-ups. **Use it with trusted apps only.** Every f
 
 ## Requirements
 
-Targeted at Omarchy 4.6 with its Lua-based Hyprland configuration, the stock Omarchy shell and per-monitor workspaces. Developed on Omarchy 4.6.1 and Hyprland 0.57.2. Requires the standard location for your home, regular `~/.config/hypr/bindings.lua` and standard Omarchy config and state paths. Symlinked profile directories and conflicting launcher aliases are refused.
+Facets requires Omarchy’s Lua-based Hyprland configuration, the stock Omarchy shell and per-monitor workspaces. It expects standard home, config and state paths and a regular `~/.config/hypr/bindings.lua` file. Setup refuses symlinked profile directories and conflicting launcher aliases.
 
 | Component | Used for |
 | --- | --- |
@@ -81,7 +81,7 @@ Click the stack immediately before the numbers on either monitor. Edit the examp
 
 The facet shortcuts cycle through Main and all visible facets in menu order, opening them as needed. They wrap around and skip archived facets. On every Hyprland reload, Facets checks each shortcut and leaves occupied combinations alone.
 
-For a different account, switch facets and start a **new** app from the menu. On the tested installation **Codex** starts the terminal agent and **ChatGPT** starts the Codex desktop client. Complete sign-in using the facet's browser. The app and identity provider determine when a login expires.
+For a different account, switch facets and start a **new** app from the menu. Menu labels depend on the apps you install. Complete sign-in using the facet's browser. The app and identity provider determine when a login expires.
 
 **Super + Ctrl + T** opens Omarchy’s theme picker. A choice on Main changes the system theme. A choice in another facet pins the palette, a still wallpaper when available and the colors of new Foot terminals to that facet. Use the pencil and choose **Follow system theme** to follow Main again. The stock picker initially highlights Main’s theme. The facet editor shows the saved choice.
 

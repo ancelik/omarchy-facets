@@ -2,8 +2,8 @@
 local function space(m, id)
   return {monitor=m, name=tostring(id),id=id,special=false,windows=0,tiled_layout="dwindle"}
 end
-local left = {name="DP-1", block=0, focused=true}
-local right = {name="DP-2", block=1, focused=false}
+local left = {name="TEST-1", block=0, focused=true}
+local right = {name="TEST-2", block=1, focused=false}
 left.active_workspace = space(left, 2)
 right.active_workspace = space(right, 13)
 local monitors = {left,right}
@@ -64,7 +64,7 @@ o.projects.bind_facet("invalid")
 assert(added["SUPER + Page_Up"]:find('projects.py" previous', 1, true))
 assert(added["SUPER + Page_Down"]:find('projects.py" next', 1, true))
 local function view(id, a, b)
-  o.projects.show(id, {["DP-1"]=a,["DP-2"]=b}, "DP-1")
+  o.projects.show(id, {["TEST-1"]=a,["TEST-2"]=b}, "TEST-1")
   assert(focused==left)
 end
 view("a",3,7)

@@ -41,8 +41,8 @@ class ProjectSessionTests(unittest.TestCase):
         self.enterContext(patch.object(projects.themes, "choices", return_value=[]))
         self.enterContext(patch.object(projects.themes, "update"))
         self.monitors = [
-            {"id": 0, "name": "DP-1", "focused": True, "activeWorkspace": {"id": 7, "name": "7"}},
-            {"id": 1, "name": "DP-2", "focused": False, "activeWorkspace": {"id": 13, "name": "13"}},
+            {"id": 0, "name": "TEST-1", "focused": True, "activeWorkspace": {"id": 7, "name": "7"}},
+            {"id": 1, "name": "TEST-2", "focused": False, "activeWorkspace": {"id": 13, "name": "13"}},
         ]
         self.enterContext(patch.object(projects, "hypr", self.fake_hypr))
         registry.initialize()
@@ -143,8 +143,8 @@ class ProjectSessionTests(unittest.TestCase):
             self.assertEqual(projects.context({"id": -100, "name": name})[0], "main")
 
     def test_only_validated_values_reach_workspace_dispatch(self):
-        for key, monitor, number in (("../a", "DP-1", 2), ("b", 'DP-1"]', 3),
-                                     ("a", "DP-2", 11), ("main", "DP-2", True)):
+        for key, monitor, number in (("../a", "TEST-1", 2), ("b", 'TEST-1"]', 3),
+                                     ("a", "TEST-2", 11), ("main", "TEST-2", True)):
             with self.assertRaises(ValueError):
                 self.real_show(key, {monitor: number}, monitor)
 
@@ -185,10 +185,10 @@ class ProjectSessionTests(unittest.TestCase):
         self.mark_running("b")
         projects.request("next", {})
         before = registry.records()
-        with patch.object(projects.themes, "choices", return_value=["jade-horse"]), \
+        with patch.object(projects.themes, "choices", return_value=["sample-night"]), \
              patch.object(projects.themes, "apply") as apply:
-            projects.pin_theme("a", ["Jade Horse"])
-            self.assertEqual(registry.records(), [dict(before[0], theme="jade-horse"), *before[1:]])
+            projects.pin_theme("a", ["Sample Night"])
+            self.assertEqual(registry.records(), [dict(before[0], theme="sample-night"), *before[1:]])
             apply.assert_called_once_with(self.state / "a.theme")
             projects.request("next", {})
             apply.assert_called_with(None)
@@ -198,13 +198,13 @@ class ProjectSessionTests(unittest.TestCase):
             apply.assert_called_with(None)
             self.assertEqual(projects.selected(), "main")
             projects.request("style", {})
-            self.assertEqual(projects.themes.update.call_args_list[-2].args, (self.state / "a.theme", "jade-horse"))
+            self.assertEqual(projects.themes.update.call_args_list[-2].args, (self.state / "a.theme", "sample-night"))
             self.assertEqual(projects.themes.update.call_args_list[-1].args, (self.state / "b.theme", ""))
             projects.request("next", {})
             projects.request("save", before[0])
             apply.assert_called_with(None)
             self.assertEqual(registry.records(), before)
-            for args in (["bad-theme"], [], ["jade-horse", "starship"]):
+            for args in (["bad-theme"], [], ["sample-night", "daylight"]):
                 with self.assertRaises(ValueError):
                     projects.pin_theme("a", args)
             self.assertEqual(registry.records(), before)
@@ -212,11 +212,11 @@ class ProjectSessionTests(unittest.TestCase):
     def test_switch_restores_separate_slots_across_both_monitors(self):
         projects.switch("a")
         self.assertEqual(self.contexts(), [("a", 1), ("a", 1)])
-        self.fake_show("a", {"DP-1": 2, "DP-2": 10}, "DP-2")
+        self.fake_show("a", {"TEST-1": 2, "TEST-2": 10}, "TEST-2")
         projects.switch("b")
         self.assertEqual(self.contexts(), [("b", 1), ("b", 1)])
         self.assertTrue(self.monitors[1]["focused"])
-        self.fake_show("b", {"DP-1": 6, "DP-2": 1}, "DP-1")
+        self.fake_show("b", {"TEST-1": 6, "TEST-2": 1}, "TEST-1")
         projects.switch("main")
         self.assertEqual(self.contexts(), [("main", 7), ("main", 3)])
         projects.switch("a")

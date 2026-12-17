@@ -43,8 +43,8 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(registry.records(), [*items, new])
 
     def test_old_examples_renamed_once_without_overwriting_custom_profiles(self):
-        a = self.save(id="a", name="Project Apollo", theme="jade-horse", logo=self.image("png").as_uri())
-        b = self.save(id="b", name="Project B", theme="starship")
+        a = self.save(id="a", name="Project Apollo", theme="sample-night", logo=self.image("png").as_uri())
+        b = self.save(id="b", name="Project B", theme="daylight")
         c = self.save(id="c", name="Project C")
         other = self.save(name="facet c")
         marker = self.data / ".initialized"

@@ -61,29 +61,29 @@ class RouteTest(unittest.TestCase):
 
     def test_native_theme_picker_pins_only_active_facet_under_exclusive_lock(self):
         with patch.dict(os.environ, OMARCHY_THEME_WAIT="1"):
-            self.assertEqual(route.main("omarchy-theme-set", ["jade-horse"]), 0)
+            self.assertEqual(route.main("omarchy-theme-set", ["sample-night"]), 0)
         self.assertEqual(self.lock.call_args.args[1], fcntl.LOCK_EX)
-        self.projects.pin_theme.assert_called_once_with("b", ["jade-horse"])
+        self.projects.pin_theme.assert_called_once_with("b", ["sample-night"])
         self.projects.send.assert_not_called()
         self.execute.assert_not_called()
         self.projects.pin_theme.side_effect = ValueError("bad theme")
         self.assertEqual(route.main("omarchy-theme-set", ["unknown"]), 1)
         self.projects.selected.return_value = "main"
-        self.assertEqual(route.main("omarchy-theme-set", ["starship"]), 1)
+        self.assertEqual(route.main("omarchy-theme-set", ["daylight"]), 1)
         self.execute.assert_not_called()
 
     def test_main_and_maintenance_use_system_setter(self):
         cmd = "/usr/bin/omarchy-theme-set"
         self.projects.context.return_value = ("main", 3)
         self.projects.selected.return_value = "main"
-        route.main("omarchy-theme-set", ["Starship"])
-        self.execute.assert_called_once_with(cmd, [cmd, "Starship"])
+        route.main("omarchy-theme-set", ["Daylight"])
+        self.execute.assert_called_once_with(cmd, [cmd, "Daylight"])
         self.projects.hypr.reset_mock()
         for flag in ("HEADLESS", "OFFLINE", "SKIP_BACKGROUND"):
             self.execute.reset_mock()
             with patch.dict(os.environ, {"OMARCHY_THEME_" + flag: "1"}):
-                route.main("omarchy-theme-set", ["starship"])
-                self.execute.assert_called_once_with(cmd, [cmd, "starship"])
+                route.main("omarchy-theme-set", ["daylight"])
+                self.execute.assert_called_once_with(cmd, [cmd, "daylight"])
         self.projects.hypr.assert_not_called()
         self.projects.pin_theme.assert_not_called()
 
