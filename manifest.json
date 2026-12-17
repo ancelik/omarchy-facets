@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.ancelik.facets",
+  "name": "Facets",
+  "version": "2.1.0",
+  "author": "ancelik",
+  "description": "Switch every monitor between projects with separate app sign-ins, shared files and native Omarchy workspaces.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Facets.qml"
+  },
+  "barWidget": {
+    "displayName": "Facets",
+    "description": "Project switcher and per-monitor workspace numbers",
+    "category": "Compositor",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  },
+  "license": "MIT",
+  "omarchy": {
+    "clonedFrom": "omarchy.workspaces"
+  }
+}

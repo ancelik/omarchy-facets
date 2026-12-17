@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+[[ -f /project/native/server.py && -n ${PROJECT_ID:-} ]]
+umask 077
+mkdir -p "$HOME"/{.config/foot,.codex,.local/share/applications,Work,Downloads}
+# Seed only private app settings. Work and Downloads use the real home. Preserve later app settings.
+seed() {
+  if [[ ! -e $1 ]]; then cat >"$1"; else cat >/dev/null; fi
+}
+if [[ -r /etc/skel/.config/foot/foot.ini ]]; then
+  seed "$HOME/.config/foot/foot.ini" < /etc/skel/.config/foot/foot.ini
+else
+  seed "$HOME/.config/foot/foot.ini" <<'FOOT'
+[main]
+include=~/.local/state/omarchy/current/theme/foot.ini
+term=xterm-256color
+FOOT
+fi
+seed "$HOME/.config/chrome-flags.conf" <<'FLAGS'
+--ozone-platform=wayland
+--password-store=gnome-libsecret
+--no-default-browser-check
+--no-first-run
+FLAGS
+seed "$HOME/.config/codex-flags.conf" <<'FLAGS'
+--password-store=gnome-libsecret
+FLAGS
+seed "$HOME/.local/share/applications/antigravity.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Antigravity
+Exec=/opt/antigravity/antigravity --ozone-platform=wayland --password-store=gnome-libsecret %U
+MimeType=x-scheme-handler/antigravity;
+DESKTOP
+for file in mimeapps.list hyprland-mimeapps.list; do
+  seed "$HOME/.config/$file" <<'MIME'
+[Default Applications]
+x-scheme-handler/http=google-chrome.desktop
+x-scheme-handler/https=google-chrome.desktop
+text/html=google-chrome.desktop
+x-scheme-handler/codex=chatgpt.desktop
+x-scheme-handler/antigravity=antigravity.desktop
+MIME
+done
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS"
+exec /usr/bin/python -EsB /project/native/server.py
