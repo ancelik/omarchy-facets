@@ -31,7 +31,6 @@ class ProjectSessionTests(unittest.TestCase):
             (self.state / (key + ".theme")).mkdir(mode=0o700)
             self.control(key).mkdir(mode=0o700)
         self.enterContext(patch.object(registry, "DATA", self.data))
-        self.enterContext(patch.object(registry, "THEME_COLORS", tmp / "colors.toml"))
         self.enterContext(patch.object(session, "HOME", self.host))
         self.enterContext(patch.object(session, "RUNTIME", self.runtime))
         self.enterContext(patch.object(projects, "STATE", self.state))
@@ -46,6 +45,10 @@ class ProjectSessionTests(unittest.TestCase):
         ]
         self.enterContext(patch.object(projects, "hypr", self.fake_hypr))
         registry.initialize()
+
+    def seed_legacy(self, keys):
+        for key in keys:
+            registry._commit(registry._new(key, "Facet " + key.upper(), "#3F9EDA"))
 
     def control(self, key):
         return self.state / (key + ".control")
@@ -77,6 +80,7 @@ class ProjectSessionTests(unittest.TestCase):
         return pid
 
     def test_login_home_with_only_selected_project_app_profile(self):
+        self.seed_legacy("abc")
         injected = {"OPENAI_API_KEY": "host-key", "CODEX_HOME": "/host/codex",
                     "DBUS_SESSION_BUS_ADDRESS": "host-bus", "SSH_AUTH_SOCK": "/host/ssh"}
         with patch.dict(os.environ, injected):
@@ -120,11 +124,77 @@ class ProjectSessionTests(unittest.TestCase):
         self.show.assert_not_called()
 
     def test_reject_symlinked_desktop_home(self):
+        self.seed_legacy("a")
         link = self.data / "a/home"
         link.rename(link.with_name("unused"))
         link.symlink_to(self.host)
         with self.assertRaises(ValueError):
             session.command("a", self.control("a"))
+
+    def test_main_is_the_only_initial_choice_and_cannot_be_removed(self):
+        self.assertEqual(projects.request("list", {})["items"], [])
+        for action in ("next", "previous"):
+            projects.request(action, {})
+            self.assertEqual(projects.selected(), "main")
+        for key in ("main", "../main", "a", "0000000000000000"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                projects.request("remove", {"id": key, "running": True})
+        self.start.assert_not_called()
+        self.show.assert_not_called()
+        self.assertEqual(registry.records(), [])
+
+    def test_add_remove_restore_preserves_user_files_and_app_data(self):
+        item, = projects.request("save", {"name": "Studio", "color": "#112233"})["items"]
+        key = item["id"]
+        app = self.data / key / "home" / "settings"
+        document = self.host / "notes"
+        app.write_text("app data")
+        document.write_text("shared file")
+        with patch.object(projects, "send") as send:
+            removed = projects.request("remove", {"id": key})["items"]
+            self.assertEqual(removed, [dict(item, archived=True)])
+            self.assertEqual(projects.request("list", {})["items"], removed)
+            projects.request("next", {})
+            self.show.assert_not_called()
+            self.start.assert_not_called()
+            self.assertEqual(app.read_text(), "app data")
+            self.assertEqual(document.read_text(), "shared file")
+            self.assertEqual(projects.request("restore", {"id": key})["items"], [item])
+            send.assert_not_called()
+        self.assertEqual(app.read_text(), "app data")
+        self.assertEqual(document.read_text(), "shared file")
+
+    def test_running_removal_requires_confirmation_before_quitting_and_hiding(self):
+        item = registry.save({"name": "Studio", "color": "#112233"})
+        key = item["id"]
+        self.mark_running(key)
+        projects.switch(key)
+
+        def quit_apps(*_):
+            self.assertEqual(self.contexts(), [("main", 7), ("main", 3)])
+            self.assertEqual(registry.records(), [item])
+            (self.state / key).write_text("stopped")
+
+        with patch.object(projects, "send", side_effect=quit_apps) as send:
+            for flags in ({}, {"running": False}, {"running": 1}, {"running": "true"}):
+                with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, "^removeRunningWarning$"):
+                    projects.request("remove", {"id": key, **flags})
+            self.assertEqual(projects.selected(), key)
+            self.assertEqual(registry.records(), [item])
+            send.assert_not_called()
+            removed = projects.request("remove", {"id": key, "running": True})
+            send.assert_called_once_with(key, "stop", [])
+        self.assertEqual(removed["items"], [dict(item, running=False, archived=True)])
+        self.assertTrue((self.data / key / "home").is_dir())
+
+    def test_failure_to_quit_preserves_the_running_facet(self):
+        self.seed_legacy("a")
+        self.mark_running("a")
+        with patch.object(projects, "send"), patch.object(projects.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                projects.request("remove", {"id": "a", "running": True})
+        self.assertTrue(projects.process("a"))
+        self.assertFalse(registry.records()[0]["archived"])
 
     def test_new_project_dispatch_uses_only_id(self):
         name = 'M&A <b>Example</b> "name"'
@@ -150,6 +220,7 @@ class ProjectSessionTests(unittest.TestCase):
                 self.real_show(key, {monitor: number}, monitor)
 
     def test_facet_shortcuts_match_menu_order_wrap_and_skip_archived(self):
+        self.seed_legacy("abc")
         registry.archive("b")
         for action, target in [("next", "a"), ("next", "c"), ("next", "main"),
                                ("previous", "c"), ("previous", "a"), ("previous", "main")]:
@@ -182,6 +253,7 @@ class ProjectSessionTests(unittest.TestCase):
             self.assertEqual(hypr.call_count, 1)
 
     def test_picker_then_keyboard_preserves_main_and_inheritance(self):
+        self.seed_legacy("ab")
         self.mark_running("a")
         self.mark_running("b")
         projects.request("next", {})
@@ -238,6 +310,7 @@ class ProjectSessionTests(unittest.TestCase):
         self.assertEqual(projects.selected(), "main")
 
     def test_stop_active_project_returns_home_before_sending_stop(self):
+        self.seed_legacy("a")
         self.mark_running("a")
         projects.switch("a")
 
@@ -253,6 +326,7 @@ class ProjectSessionTests(unittest.TestCase):
         self.assertTrue((self.data / "a/home").is_dir())
 
     def test_running_cannot_be_archived_and_stale_pid_is_not_running(self):
+        self.seed_legacy("a")
         pid = self.mark_running("a")
         self.assertEqual([x["id"] for x in projects.request("list", {})["items"] if x["running"]], ["a"])
         with self.assertRaises(ValueError):
@@ -272,6 +346,7 @@ class ProjectSessionTests(unittest.TestCase):
         self.assertFalse(restored["items"][0]["archived"])
 
     def test_initially_absent_credential_store_stays_in_its_project(self):
+        self.seed_legacy("ab")
         host = self.host / ".aws"
         self.assertFalse(host.exists())
         for key in ("a", "b", "a"):
@@ -287,6 +362,7 @@ class ProjectSessionTests(unittest.TestCase):
         self.assertEqual(host.stat().st_mode & 0o777, 0o700)
 
     def test_reject_symlinked_app_state_mounts(self):
+        self.seed_legacy("b")
         for parent, name in ((self.host, ".config"), (self.data/"b/home", ".codex")):
             with self.subTest(name=name):
                 dest = parent / name
@@ -300,6 +376,7 @@ class ProjectSessionTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("OMARCHY_PROJECTS_TEST_BWRAP") == "1",
                          "set OMARCHY_PROJECTS_TEST_BWRAP=1 for real mounts")
     def test_shared_files_and_separate_app_state(self):
+        self.seed_legacy("bc")
         drive = self.host.parent / "drive"
         drive.mkdir()
         self.enterContext(patch.object(session, "STORAGE_ROOTS", (drive,)))

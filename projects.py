@@ -280,8 +280,12 @@ def request(action, payload):
         cycle(1 if action == "next" else -1)
         return {}
     elif action != "list":
-        project = payload["id"]
-        record = next(r for r in registry.records() if r["id"] == project)
+        project = payload.get("id")
+        if not registry.valid_id(project):
+            raise ValueError("Invalid facet")
+        record = next((r for r in registry.records() if r["id"] == project), None)
+        if not record:
+            raise ValueError("Unknown facet")
         if action == "restore" and record["archived"]:
             registry.restore(project)
         elif record["archived"]:
@@ -290,9 +294,16 @@ def request(action, payload):
             launch(project)
         elif action == "stop":
             close_desktop(project)
-        elif action == "archive" and not process(project):
-            if selected() == project:
+        elif action in ("remove", "archive"):
+            # Never quit apps unless the user confirmed the running-facet
+            # warning. A shortcut may have started it while the editor was open.
+            if process(project):
+                if action != "remove" or payload.get("running") is not True:
+                    raise ValueError("removeRunningWarning")
+                close_desktop(project)
+            elif selected() == project:
                 main_desktop()
+            # Only hide the record once switching and shutdown have succeeded.
             registry.archive(project)
         else:
             raise ValueError("Invalid action")
@@ -314,7 +325,7 @@ def main():
         if action in ("next", "previous"):
             subprocess.run(["/usr/bin/omarchy-notification-send", "Facets",
                             "Couldn’t switch facets. Check the Facets log."], timeout=5, check=False)
-        error = str(exc) if str(exc) in ("invalid", "badLogo") else (
+        error = str(exc) if str(exc) in ("invalid", "badLogo", "removeRunningWarning") else (
             "error" if action in ("open", "home") else "failed")
         print(json.dumps({"error": error}))
         sys.exit(1)

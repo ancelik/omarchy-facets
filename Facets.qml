@@ -78,6 +78,10 @@ BarWidget {
       editor.acceptPreview(response.png)
       return
     }
+    if (request.action === "remove" && response?.error === "removeRunningWarning") {
+      editor.warnRunning()
+      return
+    }
     if (!response || !Array.isArray(response.items)) {
       failure = response?.error || "failed"
       if (!editor.visible && request.action !== "list") root.popupOpen = true
@@ -383,7 +387,7 @@ BarWidget {
           visible: !root.archived && root.records.some(r => r.archived)
           foreground: root.ink
           leftAlign: true
-          text: strings.t("archived")
+          text: strings.t("removed")
           iconText: "󱈎"
           onClicked: root.archived = true
         }

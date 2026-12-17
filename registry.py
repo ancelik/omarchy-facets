@@ -9,14 +9,11 @@ import stat
 import subprocess
 import tempfile
 import time
-import tomllib
 import unicodedata
 from urllib.parse import unquote, urlsplit
 
 
 DATA = Path.home() / ".local/share/omarchy-projects"
-THEME_COLORS = Path.home() / ".local/state/omarchy/current/theme/colors.toml"
-DEFAULTS = {"a": ("blue", "#7AA2F7"), "b": ("green", "#9ECE6A"), "c": ("magenta", "#BB9AF7")}
 MAX_IMAGE = 4 * 1024 * 1024
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -82,19 +79,6 @@ def _theme(value):
     if not isinstance(value, str) or (value and not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", value)):
         raise ValueError("invalid")
     return value
-
-
-def _default_colors():
-    try:
-        palette = tomllib.loads(_read(THEME_COLORS, 65536).decode())
-    except (OSError, ValueError):
-        palette = {}
-    for project_id, (key, fallback) in DEFAULTS.items():
-        try:
-            color = _color(palette.get(key))
-        except ValueError:
-            color = fallback
-        yield project_id, color
 
 
 def _image(url):
@@ -174,9 +158,7 @@ def initialize():
     _private(DATA, create=True)
     marker = DATA / ".initialized"
     if not marker.exists():
-        for project_id, color in _default_colors():
-            if not (DATA / project_id).exists():
-                _commit(_new(project_id, "Facet " + project_id.upper(), color))
+        # Main is the host desktop. Only an explicit save creates a profile.
         _write(marker, b"2\n")
     elif _read(marker, 16) == b"1\n":
         # Upgrade only the original example names. Preserve custom names and
@@ -186,7 +168,7 @@ def initialize():
         for item in items:
             key = item["id"]
             name = "Facet " + key.upper()
-            if (key in DEFAULTS and item["name"] == "Project " + key.upper()
+            if (key in ("a", "b", "c") and item["name"] == "Project " + key.upper()
                     and name.casefold() not in taken):
                 _commit(dict(_load(key), name=name))
         _write(marker, b"2\n")

@@ -16,8 +16,6 @@ class RegistryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.data = Path(self.tmp) / "projects"
-        self.palette = Path(self.tmp) / "colors.toml"
-        self.enterContext(patch.object(registry, "THEME_COLORS", self.palette))
         self.enterContext(patch.object(registry, "DATA", self.data))
         registry.initialize()
 
@@ -29,20 +27,27 @@ class RegistryTests(unittest.TestCase):
         subprocess.run(["/usr/bin/magick", "-size", size, "xc:orange", str(path)], check=True)
         return path
 
-    def test_defaults_once_and_creation_order(self):
-        items = registry.records()
-        self.assertEqual([row["name"] for row in items], ["Facet A", "Facet B", "Facet C"])
-        self.assertEqual([row["id"] for row in items], list("abc"))
-        for path in [self.data, self.data / "a", self.data / "a/home", self.data / "a/profile"]:
-            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700)
-        new = self.save()
-        self.assertRegex(new["id"], "^[a-f0-9]{16}$")
-        self.assertEqual(new["color"], "#3F9EDA")
-        items[0] = self.save(id="a", name="New name")
+    def test_new_install_creates_no_facet_profiles(self):
         registry.initialize()
-        self.assertEqual(registry.records(), [*items, new])
+        self.assertEqual(registry.records(), [])
+        self.assertFalse(any(path.is_dir() for path in self.data.iterdir()))
+        self.assertEqual(stat.S_IMODE(self.data.stat().st_mode), 0o700)
+
+    def test_only_added_facets_persist_in_creation_order(self):
+        first = self.save()
+        self.assertRegex(first["id"], "^[a-f0-9]{16}$")
+        self.assertEqual(first["color"], "#3F9EDA")
+        root = self.data / first["id"]
+        for path in (root, root / "home", root / "profile"):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700)
+        second = self.save(name="Study")
+        updated = self.save(id=first["id"], name="New name")
+        registry.initialize()
+        self.assertEqual(registry.records(), [updated, second])
 
     def test_old_examples_renamed_once_without_overwriting_custom_profiles(self):
+        for key in "abc":
+            registry._commit(registry._new(key, "Facet " + key.upper(), "#3F9EDA"))
         a = self.save(id="a", name="Project Apollo", theme="sample-night", logo=self.image("png").as_uri())
         b = self.save(id="b", name="Project B", theme="daylight")
         c = self.save(id="c", name="Project C")
@@ -55,28 +60,14 @@ class RegistryTests(unittest.TestCase):
         registry.initialize()
         self.assertEqual(registry.records()[1]["name"], "Project B")
 
-    def test_palette_colors_seeded_once_with_individual_fallback(self):
-        fallback = ["#7AA2F7", "#9ECE6A", "#BB9AF7"]
-        self.assertEqual([r["color"] for r in registry.records()], fallback)
-        for i, (palette, expected) in enumerate([
-            ('blue="#abcdef"\ngreen="#123456"\nmagenta="#fedcba"', ["#ABCDEF", "#123456", "#FEDCBA"]),
-            ('blue="#abc123"\ngreen="not a color"', ["#ABC123", *fallback[1:]]),
-            ('bad toml', fallback),
-        ]):
-            with self.subTest(palette=palette), patch.object(registry, "DATA", Path(self.tmp) / str(i)):
-                self.palette.write_text(palette)
-                registry.initialize()
-                self.palette.write_text('blue="#000000"')
-                registry.initialize()
-                self.assertEqual([r["color"] for r in registry.records()], expected)
-
     def test_theme_default_backward_compatibility_and_edits(self):
-        self.assertTrue(all(row["theme"] == "" for row in registry.records()))
-        path = self.data / "b/profile/profile.json"
+        original = self.save(name="Original")
+        self.assertEqual(original["theme"], "")
+        path = self.data / original["id"] / "profile/profile.json"
         legacy = json.loads(path.read_text())
         del legacy["theme"]
         path.write_text(json.dumps(legacy))
-        self.assertEqual(registry.records()[1]["theme"], "")
+        self.assertEqual(registry.records(), [original])
         item = self.save(theme="catppuccin-mocha_2")
         self.assertEqual(item["theme"], "catppuccin-mocha_2")
         self.save(id=item["id"], name="Updated")
@@ -87,12 +78,13 @@ class RegistryTests(unittest.TestCase):
         for theme in [1, False, None, "Upper", "../foo", "-bad", "a\n", "a" * 65]:
             with self.subTest(theme=theme), self.assertRaisesRegex(ValueError, "^invalid$"):
                 self.save(theme=theme)
-        self.assertEqual(len(registry.records()), 3)
+        self.assertEqual(registry.records(), [])
         self.assertEqual(self.save(theme="1" * 64)["theme"], "1" * 64)
 
     def test_archiving_all_preserves_homes_logos_and_order(self):
-        self.save(id="b", logo=self.image("png").as_uri())
-        private = self.data / "b/home/private"
+        self.save(name="Personal")
+        item = self.save(logo=self.image("png").as_uri())
+        private = self.data / item["id"] / "home" / "private"
         private.write_text("project-only")
         before = registry.records()
         for row in before:
@@ -106,6 +98,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(private.read_text(), "project-only")
 
     def test_literal_markup_and_names(self):
+        self.save(name="Facet A")
         markup = '<img src="https://example.invalid"/>'
         self.save(name=markup)
         self.assertEqual(registry.records()[-1]["name"], markup)
@@ -124,13 +117,14 @@ class RegistryTests(unittest.TestCase):
         for color in ["red", "#abc", "red; echo", "#aaaaffff", None]:
             with self.subTest(color=color), self.assertRaisesRegex(ValueError, "^invalid$"):
                 self.save(color=color)
-        self.assertEqual(len(registry.records()), 3)
+        self.assertEqual(registry.records(), [])
 
     def test_images_converted_resized_retained(self):
-        folder = self.data / "b/profile"
+        key = self.save()["id"]
+        folder = self.data / key / "profile"
         old = []
         for fmt in ("png", "jpeg", "webp"):
-            row = self.save(id="b", logo=self.image(fmt).as_uri())
+            row = self.save(id=key, logo=self.image(fmt).as_uri())
             logo = json.loads((folder / "profile.json").read_text())["logo"]
             self.assertRegex(logo, r"^logo-[0-9a-f]{64}\.png$")
             image = folder / logo
@@ -140,14 +134,15 @@ class RegistryTests(unittest.TestCase):
             self.assertEqual(struct.unpack(">II", raw[16:24]), (16, 256))
             old.append((image, raw))
             self.assertEqual(registry.save(row), row)
-        self.assertEqual(self.save(id="b", logo="")["logo"], "")
+        self.assertEqual(self.save(id=key, logo="")["logo"], "")
         for path, raw in old:
             self.assertEqual(path.read_bytes(), raw)
 
     def test_reject_invalid_images_without_changing_profiles(self):
+        item = self.save(name="Existing")
         before = registry.records()
         src = self.image("png")
-        home = self.data / "b/home"
+        home = self.data / item["id"] / "home"
         (home / "logo.png").write_bytes(src.read_bytes())
         link = Path(self.tmp) / "link.png"
         link.symlink_to(src)
@@ -165,14 +160,16 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(registry.records(), before)
 
     def test_symlinked_profile_cannot_redirect_writes(self):
-        target = self.data / "a/profile/profile.json"
+        item = self.save()
+        root = self.data / item["id"]
+        target = root / "profile/profile.json"
         before = target.read_bytes()
         invalid = self.data / "0123456789abcdef"
-        invalid.symlink_to(self.data / "a")
+        invalid.symlink_to(root)
         with self.assertRaises(ValueError):
             registry.archive(invalid.name)
         self.assertEqual(target.read_bytes(), before)
-        self.assertEqual(len(registry.records()), 3)
+        self.assertEqual(registry.records(), [item])
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 Keep different work accounts signed in on the same Linux desktop. Pick a facet on the bar and every monitor switches to that facet's workspaces. Start Codex, Antigravity or Chrome from the Omarchy menu to use that facet's app data. Your files stay where they are.
 
-<p align="center"><img src="preview.png" alt="Facets on the Omarchy bar with workspace 3 active and a dropdown of three example facets" width="460"></p>
+<p align="center"><img src="preview.png" alt="Facets on the Omarchy bar with workspace 3 active and a dropdown showing two user-created facets" width="460"></p>
 
 - **One login and one set of files.** Facets share the home folder, mounted drives, clipboard and network. The same document is editable from every facet.
 - **Separate app profiles.** Each facet has its own app settings, browser state, D-Bus session and keyring. Switching keeps apps open in the background.
@@ -64,9 +64,11 @@ The setup script backs up `bindings.lua` under `~/.local/state/omarchy-projects/
 
 ## Usage
 
-Click the facet name or arrow **before the workspace numbers** on either monitor. Pick a facet from the dropdown to switch both displays. A checkmark marks the current facet. A dot means the facet is running in the background. Choose **Main facet** to return to your original desktop.
+A fresh install starts with **Main facet** only. Click its name or arrow **before the workspace numbers** on either monitor and choose **New facet**. Enter a name, optionally choose a color, logo or theme, then select **Save**. Main always stays in the list.
 
-Use the pencil to edit a facet’s name, initials color, logo or theme. **New facet** and **Archived facets** appear below the list. On a vertical bar, click the badge to open the same dropdown.
+Select a facet from the dropdown to switch both displays. A checkmark shows the current facet. A dot means the facet is running in the background. Choose **Main facet** to return to your original desktop. On a vertical bar, click the badge to open the dropdown.
+
+Click the pencil beside any added facet to edit it or choose **Remove facet**. Save any work before confirming removal of a running facet, since this quits its apps. Removing the active facet returns you to Main. Removal hides the entry and keeps the profile, saved sign-ins, app data and files. Choose **Removed facets** → **Restore** to bring it back. Existing installations keep their facets on upgrade.
 
 | Control | Action |
 | --- | --- |
@@ -81,7 +83,7 @@ Use the pencil to edit a facet’s name, initials color, logo or theme. **New fa
 | Super + L | Cycle the layout |
 | Super + S | Toggle the facet's scratchpad |
 
-The facet shortcuts cycle through Main and all visible facets in menu order, opening them as needed. They wrap around and skip archived facets. On every Hyprland reload, Facets checks each shortcut and leaves occupied combinations alone.
+The facet shortcuts cycle through Main and all visible facets in menu order, opening them as needed. They wrap around and skip removed facets. On every Hyprland reload, Facets checks each shortcut and leaves occupied combinations alone.
 
 For a different account, switch facets and start a **new** app from the menu. Menu labels depend on the apps you install. Complete sign-in using the facet's browser. The app and identity provider determine when a login expires.
 
@@ -89,11 +91,9 @@ For a different account, switch facets and start a **new** app from the menu. Me
 
 Chrome and Chromium use the facet’s browser color, including in Chrome web apps. This needs Bubblewrap with `--ro-overlay`, kernel support for unprivileged OverlayFS and Omarchy’s standard managed `color.json`. Facets overlays that single preference file inside the facet and asks already-running default browser profiles to refresh. It leaves the system files in place. With custom policy files or unavailable overlays, browsers keep the system policy.
 
-Foot and Folio read the local palette. Qt apps using Omarchy’s Qt engine receive the facet’s color scheme. GTK and apps that follow the desktop appearance preference receive light or dark mode. Apps with their own themes, including editors, can keep their own settings. Some apps read colors only at launch. **After upgrading, save work and close and reopen each running facet once** to load the new app settings. Switching facets afterward keeps apps running.
+Foot and Folio read the local palette. Qt apps using Omarchy’s Qt engine receive the facet’s color scheme. GTK and apps that follow the desktop appearance preference receive light or dark mode. Apps with their own themes, including editors, can keep their own settings. Some apps read colors only at launch. Switching facets afterward keeps apps running.
 
 Window borders and the separate background picker remain global. The host command `omarchy theme set` calls Omarchy directly and also changes Main. Use the picker or the facet editor for a local change.
-
-**Switch** to keep a facet running. **Close facet** ends its processes after confirmation, so save work first. **Archive** hides a closed facet by changing its metadata. Restore it from **Archived facets**. Rebooting ends running processes. Saved app profiles persist.
 
 ## Keyrings and file dialogs
 
@@ -101,18 +101,18 @@ When a facet has no keyring, Facets generates a separate random unlock key and e
 
 Keep this file with the facet data. **Auto-unlock depends on the original machine and Linux account.** A reinstall, a different user ID or a lost host encryption key can prevent recovery. Signing in again may be necessary. Processes running as your login on Main have the same access to the decryption service as Facets. Existing user-managed keyrings retain their passwords. If user-scoped encryption is unavailable during first setup, GNOME can still ask you to create a keyring.
 
-On startup each facet without a custom portal preference gets Omarchy’s Folio chooser with GTK fallback. Apps that implement their own dialogs can still show another picker. After upgrading, already-running facets load these defaults the next time you close and reopen them. Save work before closing a facet.
+On startup each facet without a custom portal preference gets Omarchy’s Folio chooser with GTK fallback. Apps that implement their own dialogs can still show another picker. Existing sessions pick up new defaults when they next start.
 
 ## What is shared
 
-- Main and facets see the same ordinary files, including hidden files in your repositories. Edits, moves and deletions affect every facet. Mounted storage under `/mnt`, `/media`, `/srv` and `/run/media/$USER` is available at startup. Close and reopen a facet if a newly connected drive does not appear.
+- Main and facets see the same ordinary files, including hidden files in your repositories. Edits, moves and deletions affect every facet. Mounted storage under `/mnt`, `/media`, `/srv` and `/run/media/$USER` is available at startup. Drives connected later may only appear at the next session start.
 - [session.py](session.py) binds the real home, then mounts private directories over selected paths such as `.config`, `.local`, `.cache`, `.codex`, `.gemini`, `.ssh` and `.gnupg`. First use can create empty mount-point directories on Main. Symlinked mount points are refused. Some existing standalone credential files are also masked. Tools that replace those files by renaming may fail. A new standalone file outside a private directory, shell startup scripts and secrets in a repository's `.env` can be shared.
 - Facet settings and logos live under `~/.local/share/omarchy-projects/<id>/profile/` on Main. Private app data lives in the adjacent `home/` directory. Treat both as sensitive. Host processes can access these files.
 - Facet routing covers supported new launches. Existing dock windows, custom scripts, host terminals, administrative tools, the global Agents account manager and system trays can still use host accounts. Some X11-only apps and apps needing desktop portals, audio devices or a host user service may not work. The Wayland display and clipboard are shared.
 
 ## Updates and removal
 
-Before changing the integration, return to Main, save your work and close each running facet from its editor. Review changes with `omarchy plugin update io.github.ancelik.facets`. For updates, run the setup preview again, apply any new integration changes you accept and reload Hyprland.
+Before changing the integration, return to Main and save your work. Existing sessions load updated app settings when they next start. Review changes with `omarchy plugin update io.github.ancelik.facets`. For updates, run the setup preview again, apply any new integration changes you accept and reload Hyprland.
 
 To remove Facets, run the uninstall preview while the plugin is still installed. If the plan is correct, apply it before removing the plugin itself.
 

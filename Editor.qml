@@ -23,7 +23,6 @@ Window {
     preview = "data:image/png;base64," + png
   }
   property bool confirming: false
-  readonly property string action: original && original.running ? "stop" : "archive"
   readonly property string hex: hexField.acceptableInput
     ? "#" + hexField.text.replace("#", "").toUpperCase() : ""
   readonly property bool canSave: !busy && !confirming && !!nameField.text.trim() && !!hex
@@ -58,6 +57,12 @@ Window {
     submit("save", payload)
   }
 
+  function warnRunning() {
+    if (!original || !confirming) return
+    original = Object.assign({}, original, { running: true })
+    cancel.forceActiveFocus()
+  }
+
   function back() {
     if (busy) return
     if (!confirming) {
@@ -78,7 +83,7 @@ Window {
 
   visible: false
   transientParent: null
-  title: strings.t(confirming ? action : original ? "edit" : "new")
+  title: strings.t(confirming ? "remove" : original ? "edit" : "new")
   color: Commons.Color.popups.background
   minimumWidth: Style.space(460)
   maximumWidth: minimumWidth
@@ -298,7 +303,7 @@ Window {
         }
         Label {
           Layout.fillWidth: true
-          text: strings.t(root.action === "stop" ? "stopWarning" : "archiveWarning")
+          text: strings.t(root.original?.running ? "removeRunningWarning" : "removeWarning")
           wrapMode: Text.Wrap
         }
         Item { Layout.fillHeight: true }
@@ -318,7 +323,7 @@ Window {
       spacing: Style.spacing.controlGap
       ActionButton {
         visible: !!root.original && !root.confirming
-        text: strings.t(root.action)
+        text: strings.t("remove")
         onClicked: {
           root.errorMessage = ""
           root.confirming = true
@@ -332,13 +337,13 @@ Window {
         onClicked: root.back()
       }
       ActionButton {
-        text: strings.t(root.confirming ? root.action : "save")
+        text: strings.t(root.confirming ? "remove" : "save")
         enabled: root.confirming ? !!root.original : root.canSave
         selected: true
         bordered: true
-        accent: root.confirming && root.action === "stop" ? Commons.Color.urgent : Commons.Color.accent
+        accent: root.confirming ? Commons.Color.urgent : Commons.Color.accent
         onClicked: {
-          if (root.confirming) root.submit(root.action, { id: root.original.id })
+          if (root.confirming) root.submit("remove", { id: root.original.id, running: !!root.original.running })
           else root.save()
         }
       }
