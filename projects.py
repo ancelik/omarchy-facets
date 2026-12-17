@@ -172,6 +172,16 @@ def style(record=None, *, strict=False):
                 raise
 
 
+def update_theme(project, slug):
+    if themes.update(STATE / (project + ".theme"), slug):
+        try:
+            send(project, "theme", [])
+        except (OSError, RuntimeError):
+            # Older running brokers predate live app refresh. Leave them open.
+            with (STATE / "projects.log").open("a") as log:
+                log.write("Reopen the facet to load updated app theme support.\n")
+
+
 def pin_theme(project, args):
     """Called under the switch lock by the native picker, only outside Main."""
     if len(args) != 1 or not process(project):
@@ -182,7 +192,7 @@ def pin_theme(project, args):
     item = next((r for r in registry.records() if r["id"] == project and not r["archived"]), None)
     if not item:
         raise ValueError("Unknown facet")
-    themes.update(STATE / (project + ".theme"), slug)
+    update_theme(project, slug)
     style(registry.save(dict(item, theme=slug)), strict=True)
 
 
@@ -252,7 +262,7 @@ def request(action, payload):
     if action == "style":
         for item in registry.records():
             if process(item["id"]):
-                themes.update(STATE / (item["id"] + ".theme"), item["theme"])
+                update_theme(item["id"], item["theme"])
                 if selected() == item["id"]:
                     style(item)
         return {}
@@ -261,7 +271,7 @@ def request(action, payload):
             raise ValueError("Unavailable theme")
         item = registry.save(payload)
         if process(item["id"]):
-            themes.update(STATE / (item["id"] + ".theme"), item["theme"])
+            update_theme(item["id"], item["theme"])
             if selected() == item["id"]:
                 style(item)
     elif action == "home":

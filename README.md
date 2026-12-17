@@ -83,9 +83,13 @@ The facet shortcuts cycle through Main and all visible facets in menu order, ope
 
 For a different account, switch facets and start a **new** app from the menu. Menu labels depend on the apps you install. Complete sign-in using the facet's browser. The app and identity provider determine when a login expires.
 
-**Super + Ctrl + T** opens Omarchy’s theme picker. A choice on Main changes the system theme. A choice in another facet pins the palette, a still wallpaper when available and the colors of new Foot terminals to that facet. Use the pencil and choose **Follow system theme** to follow Main again. The stock picker initially highlights Main’s theme. The facet editor shows the saved choice.
+**Super + Ctrl + T** opens Omarchy’s theme picker. A choice on Main changes the system theme. A choice in another facet pins the palette, a still wallpaper when available and supported app colors to that facet. Use the pencil and choose **Follow system theme** to follow Main again. The stock picker initially highlights Main’s theme. The facet editor shows the saved choice.
 
-Window borders, third-party app themes and the separate background picker remain global. The host command `omarchy theme set` calls Omarchy directly and also changes Main. Use the picker or the facet editor for a local change.
+Chrome and Chromium use the facet’s browser color, including in Chrome web apps. This needs Bubblewrap with `--ro-overlay`, kernel support for unprivileged OverlayFS and Omarchy’s standard managed `color.json`. Facets overlays that single preference file inside the facet and asks already-running default browser profiles to refresh. It leaves the system files in place. With custom policy files or unavailable overlays, browsers keep the system policy.
+
+Foot and Folio read the local palette. Qt apps using Omarchy’s Qt engine receive the facet’s color scheme. GTK and apps that follow the desktop appearance preference receive light or dark mode. Apps with their own themes, including editors, can keep their own settings. Some apps read colors only at launch. **After upgrading, save work and close and reopen each running facet once** to load the new app settings. Switching facets afterward keeps apps running.
+
+Window borders and the separate background picker remain global. The host command `omarchy theme set` calls Omarchy directly and also changes Main. Use the picker or the facet editor for a local change.
 
 **Switch** to keep a facet running. **Close facet** ends its processes after confirmation, so save work first. **Archive** hides a closed facet by changing its metadata. Restore it from **Archived facets**. Rebooting ends running processes. Saved app profiles persist.
 

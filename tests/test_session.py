@@ -39,7 +39,7 @@ class ProjectSessionTests(unittest.TestCase):
         self.real_show = projects.show
         self.show = self.enterContext(patch.object(projects, "show", side_effect=self.fake_show))
         self.enterContext(patch.object(projects.themes, "choices", return_value=[]))
-        self.enterContext(patch.object(projects.themes, "update"))
+        self.enterContext(patch.object(projects.themes, "update", return_value=False))
         self.monitors = [
             {"id": 0, "name": "TEST-1", "focused": True, "activeWorkspace": {"id": 7, "name": "7"}},
             {"id": 1, "name": "TEST-2", "focused": False, "activeWorkspace": {"id": 13, "name": "13"}},
@@ -82,6 +82,7 @@ class ProjectSessionTests(unittest.TestCase):
         with patch.dict(os.environ, injected):
             cmd = session.command("b", self.control("b"))
         self.assertIn("--clearenv", cmd)
+        self.assertEqual(cmd[cmd.index("QT_QPA_PLATFORMTHEME") + 1], "qtengine")
         self.assertIn("--unshare-all", cmd)
         self.assertIn("--new-session", cmd)
         self.assertNotIn(str(self.state), cmd)

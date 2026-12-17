@@ -2,7 +2,9 @@
 import os
 from pathlib import Path
 import pwd
+import re
 import stat
+import subprocess
 
 import registry
 
@@ -69,6 +71,53 @@ def file_mounts(profile, user):
     return mounts
 
 
+MANAGED = (Path("/etc/opt/chrome/policies/managed"), Path("/etc/chromium/policies/managed"))
+OMARCHY_COLOR = re.compile(rb'{"BrowserThemeColor": "#[0-9a-fA-F]{6}", "BrowserColorScheme": "device"}\n?')
+
+
+def stock_color(directory):
+    # Never mask a custom policy, a symlink or a file with additional settings.
+    path = directory / "color.json"
+    try:
+        info = path.lstat()
+        return (path.resolve() == path and stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                and info.st_gid == 0 and stat.S_IMODE(info.st_mode) == 0o644
+                and info.st_size <= 128 and OMARCHY_COLOR.fullmatch(path.read_bytes()) is not None)
+    except OSError:
+        return False
+
+
+def browser_mounts(theme, target):
+    # Omarchy replaces the host file by name, which detaches a single file
+    # bind. Merge just one symlink over the original read-only policy tree.
+    # Its target lives on the theme directory mount, so atomic updates work.
+    dirs = [d for d in MANAGED if stock_color(d)]
+    if not dirs or not (theme / "color.json").is_file():
+        return []
+    layer = theme / "browser"
+    if not _check_node(layer, stat.S_ISDIR):
+        layer.mkdir(mode=0o700)
+    link = layer / "color.json"
+    if not link.is_symlink() and not link.exists():
+        link.symlink_to(target / "color.json")
+    if list(layer.iterdir()) != [link] or not link.is_symlink() or link.readlink() != target / "color.json":
+        raise ValueError("Unexpected browser theme layer")
+    mounts = []
+    for directory in dirs:
+        mounts += ["--overlay-src", str(directory), "--overlay-src", str(layer),
+                   "--ro-overlay", str(directory)]
+    # A kernel or Bubblewrap without read-only overlays can still run apps
+    # with the host's unmodified policy. Probe before starting the broker.
+    probe = ["/usr/bin/bwrap", "--unshare-all", "--ro-bind", "/usr", "/usr",
+             "--symlink", "usr/lib", "/lib64", "--symlink", "usr/lib", "/lib",
+             "--ro-bind", "/etc", "/etc", *mounts, "--", "/usr/bin/true"]
+    try:
+        result = subprocess.run(probe, capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return mounts if result.returncode == 0 else []
+
+
 def command(project, control):
     if not registry.valid_id(project):
         raise ValueError("Invalid project")
@@ -88,7 +137,7 @@ def command(project, control):
         "CLAUDE_CONFIG_DIR": str(HOME / ".claude"),
         "HISTFILE": str(HOME / ".local/state/bash_history"),
         "PROJECT_ID": project, "BROWSER": "/usr/bin/google-chrome-stable",
-        "MOZ_ENABLE_WAYLAND": "1", "QT_QPA_PLATFORM": "wayland",
+        "MOZ_ENABLE_WAYLAND": "1", "QT_QPA_PLATFORM": "wayland", "QT_QPA_PLATFORMTHEME": "qtengine",
         "WAYLAND_DISPLAY": "wayland-project",
         "OMARCHY_PROJECT_ID": project,
         "XDG_DATA_DIRS": "/project-apps:/usr/local/share:/usr/share",
@@ -118,7 +167,9 @@ def command(project, control):
     for gpu in Path("/dev/dri").glob("renderD*"):
         cmd.extend(["--dev-bind", str(gpu), str(gpu)])
     theme = RUNTIME / "omarchy-projects" / (project + ".theme")
-    cmd.extend(["--ro-bind", str(theme), str(HOME / ".local/state/omarchy/current/theme")])
+    target = HOME / ".local/state/omarchy/current/theme"
+    cmd.extend(["--ro-bind", str(theme), str(target)])
+    cmd.extend(browser_mounts(theme, target))
     for key, value in env.items():
         cmd.extend(["--setenv", key, value])
     return cmd + ["--", "/project/native/start"]

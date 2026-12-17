@@ -94,6 +94,8 @@ def command(kind, args):
         if kind == "app":
             return _desktop(name if name.endswith(".desktop") else name + ".desktop")
     if not args:
+        if kind == "theme":
+            return ["/usr/bin/python", "-IB", "/project/native/app_theme.py"]
         if kind == "files":
             return ["/usr/bin/folio", str(Path.home() / "Work")]
         if kind == "editor":

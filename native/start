@@ -57,10 +57,14 @@ PORTALS
     )
   fi
 fi
+if [[ ! -e $HOME/.config/qtengine/config.json && -r /usr/share/omarchy/config/qtengine/config.json ]]; then
+  export QTENGINE_CONFIG=/usr/share/omarchy/config/qtengine/config.json
+fi
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS"
 if [[ ${FACETS_UNLOCK:-} == 1 ]]; then
   /usr/bin/python -IB /project/native/keyrings.py
   unset FACETS_UNLOCK
 fi
+/usr/bin/python -IB /project/native/app_theme.py --startup || true
 exec /usr/bin/python -EsB /project/native/server.py
