@@ -2,7 +2,7 @@
 
 Keep different work accounts signed in on the same Linux desktop. Pick a facet on the bar and every monitor switches to that facet's workspaces. Start Codex, Antigravity or Chrome from the Omarchy menu to use that facet's app data. Your files stay where they are.
 
-<p align="center"><img src="preview.png" alt="Facets on the Omarchy bar with workspace 3 active and a menu of three example facets" width="460"></p>
+<p align="center"><img src="preview.png" alt="Facets on the Omarchy bar with workspace 3 active and a dropdown of three example facets" width="460"></p>
 
 - **One login and one set of files.** Facets share the home folder, mounted drives, clipboard and network. The same document is editable from every facet.
 - **Separate app profiles.** Each facet has its own app settings, browser state, D-Bus session and keyring. Switching keeps apps open in the background.
@@ -64,7 +64,9 @@ The setup script backs up `bindings.lua` under `~/.local/state/omarchy-projects/
 
 ## Usage
 
-Click the stack immediately before the numbers on either monitor. Edit the example facets with the pencil, or choose **New facet**. Select a facet and check its badge before signing in. **Main facet** returns to your existing windows.
+Click the facet name or arrow **before the workspace numbers** on either monitor. Pick a facet from the dropdown to switch both displays. A checkmark marks the current facet. A dot means the facet is running in the background. Choose **Main facet** to return to your original desktop.
+
+Use the pencil to edit a facet’s name, initials color, logo or theme. **New facet** and **Archived facets** appear below the list. On a vertical bar, click the badge to open the same dropdown.
 
 | Control | Action |
 | --- | --- |

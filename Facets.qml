@@ -37,7 +37,6 @@ BarWidget {
     onTextChanged: refreshStyle.restart()
   }
   property string failure: ""
-  property string opening: ""
   readonly property var monitor: root.QsWindow.window?.screen
     ? Hyprland.monitorFor(root.QsWindow.window.screen) : Hyprland.focusedMonitor
   Commons.WatchedFile {
@@ -68,12 +67,10 @@ BarWidget {
     failure = ""
     if (action === "home" || action === "open") close()
     request.action = action
-    opening = action === "open" ? payload.id : ""
     request.command = ["/usr/bin/python", "-EsB", helper, action, JSON.stringify(payload)]
     request.running = true
   }
   function applyResult(raw) {
-    opening = ""
     let response = null
     try { response = JSON.parse(raw) } catch (_) {}
     if (request.action === "preview" && typeof response?.png === "string"
@@ -106,7 +103,13 @@ BarWidget {
     Qt.callLater(refresh)
     refreshStyle.restart()
   }
-  onPopupOpenChanged: if (popupOpen && !failure) refresh()
+  onArchivedChanged: list.contentY = 0
+  onPopupOpenChanged: {
+    if (popupOpen) {
+      list.contentY = 0
+      if (!failure) refresh()
+    }
+  }
 
   Process {
     id: request
@@ -163,25 +166,67 @@ BarWidget {
     width: implicitWidth
     height: implicitHeight
     bar: root.bar
-    text: "󰌨"
-    labelVisible: !root.current
-    fixedWidth: root.vertical ? root.barSize : Style.bar.iconSlot
+    labelVisible: false
+    hasVisualContent: true
+    fixedWidth: root.vertical ? root.barSize : trigger.implicitWidth + Style.space(14)
     fixedHeight: root.vertical ? Style.bar.iconSlot : root.barSize
-    tooltipText: strings.t("title")
+    tooltipText: root.popupOpen ? "" : strings.t("title")
+    Accessible.role: Accessible.Button
+    Accessible.name: activeName.text
+    Accessible.expanded: root.popupOpen
+    Accessible.onPressAction: button.triggerPress(Qt.LeftButton)
     onPressed: mouseButton => {
-      if (mouseButton === Qt.LeftButton || mouseButton === Qt.RightButton) {
-        root.archived = false
-        root.failure = ""
-        root.popupOpen = !root.popupOpen
+      if (mouseButton !== Qt.LeftButton && mouseButton !== Qt.RightButton) return
+      if (root.popupOpen) {
+        root.close()
+        return
       }
+      root.archived = false
+      root.failure = ""
+      root.popupOpen = true
     }
-    Badge {
+
+    Row {
+      id: trigger
       anchors.centerIn: parent
-      visible: !!root.current
-      record: root.current
-      height: Math.min(parent.height - 4, parent.width - 4, Style.space(21))
-      width: height
+      spacing: Style.space(5)
       scale: button.pressScale
+      layoutDirection: Commons.I18n.rightToLeft ? Qt.RightToLeft : Qt.LeftToRight
+
+      Label {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.current
+        text: "󰌨"
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+      }
+      Badge {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !!root.current
+        record: root.current
+        height: Math.min(root.barSize - 4, Style.space(19))
+        width: height
+      }
+      Label {
+        id: activeName
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.vertical
+        text: root.current ? root.current.name : strings.t("home")
+        width: Math.min(implicitWidth, Style.space(126))
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+      }
+      Label {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.vertical
+        text: "󰅀"
+        rotation: root.popupOpen !== (root.bar?.position === "bottom") ? 180 : 0
+        color: root.popupOpen ? Commons.Color.accent : button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+      }
     }
   }
 
@@ -203,123 +248,145 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(354))
-    contentHeight: popup.fittedContentHeight(body.implicitHeight)
-    Column {
-      id: body
-      width: parent.width
-      spacing: Style.spacing.rowGap
+    margin: Style.space(4)
+    padding: Style.space(6)
+    contentWidth: popup.fittedContentWidth(Style.space(272))
+    contentHeight: popup.fittedContentHeight(body.implicitHeight, Style.space(386))
 
-      RowLayout {
-        width: parent.width
+    Flickable {
+      id: list
+      anchors.fill: parent
+      contentWidth: width
+      contentHeight: body.implicitHeight
+      interactive: contentHeight > height
+      boundsBehavior: Flickable.StopAtBounds
+      clip: true
+      WheelScroll { flickable: list; stepHeight: Style.space(36) }
+
+      Column {
+        id: body
+        width: list.width
+        spacing: Style.space(2)
+
         Label {
-          Layout.fillWidth: true
-          text: strings.t(root.archived ? "archived" : "title")
-          font.pixelSize: Style.font.title
-          font.bold: true
+          visible: !!root.failure
+          width: parent.width
+          text: root.failure ? strings.t(root.failure) : ""
+          wrapMode: Text.WordWrap
+          font.pixelSize: Style.font.bodySmall
+          color: Commons.Color.urgent
         }
         Button {
-          text: strings.t(root.archived ? "back" : "new")
-          iconText: root.archived ? "" : "󰐕"
-          bordered: true
-          foreground: root.ink
-          enabled: !root.busy
-          onClicked: root.archived ? root.archived = false : root.showEditor(null)
-        }
-      }
-      Label {
-        width: parent.width
-        text: root.failure ? strings.t(root.failure) : strings.t("hint")
-        wrapMode: Text.WordWrap
-        font.pixelSize: Style.font.bodySmall
-        color: root.failure ? Commons.Color.urgent : Util.alpha(root.ink, 0.74)
-      }
-      PanelSeparator { foreground: root.ink }
-      Button {
-        visible: !root.archived
-        width: parent.width
-        foreground: root.ink
-        text: strings.t("home")
-        iconText: "󰚡"
-        leftAlign: true
-        selected: !root.current
-        enabled: !root.busy
-        onClicked: root.current ? root.call("home", {}) : root.close()
-      }
-      Flickable {
-        id: list
-        width: parent.width
-        height: Math.min(rows.implicitHeight, Math.max(Style.space(60),
-          Math.min(Style.space(330), popup.availableCardHeight - Style.space(240))))
-        contentWidth: width
-        contentHeight: rows.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        Column {
-          id: rows
           width: parent.width
-          spacing: Style.space(3)
-          Repeater {
-            model: root.records.filter(r => r.archived === root.archived)
-            RowLayout {
-              id: row
-              required property var modelData
-              readonly property bool active: root.current?.id === modelData.id
-              width: rows.width
-              spacing: Style.space(3)
-              Button {
-                id: project
-                Layout.fillWidth: true
-                Layout.preferredHeight: Style.space(47)
-                foreground: root.ink
-                selected: row.active
-                enabled: !root.busy && !root.archived
-                Accessible.name: row.modelData.name
-                onClicked: row.active && row.modelData.running ? root.close() : root.call("open", {id: row.modelData.id})
-                RowLayout {
-                  anchors.fill: parent
-                  anchors.leftMargin: Style.space(6)
-                  anchors.rightMargin: Style.space(7)
-                  spacing: Style.space(10)
-                  Badge {
-                    Layout.preferredWidth: Style.space(30)
-                    Layout.preferredHeight: Style.space(30)
-                    record: row.modelData
-                  }
-                  Label {
-                    Layout.fillWidth: true
-                    text: row.modelData.name
-                    font.bold: row.active
-                  }
-                  Label {
-                    visible: !root.archived
-                    font.pixelSize: Style.font.bodySmall
-                    color: row.active || row.modelData.running ? Commons.Color.accent : Util.alpha(root.ink, 0.62)
-                    text: strings.t(root.opening === row.modelData.id ? "starting" :
-                      row.active ? "current" : row.modelData.running ? "running" : "open")
-                  }
+          visible: root.archived
+          leftAlign: true
+          foreground: root.ink
+          iconText: Commons.I18n.rightToLeft ? "󰅂" : "󰅁"
+          text: strings.t("back")
+          onClicked: root.archived = false
+        }
+        Repeater {
+          model: {
+            const items = root.records.filter(r => r.archived === root.archived)
+            if (!root.archived) items.unshift({ id: "main", name: strings.t("home") })
+            return items
+          }
+          RowLayout {
+            id: row
+            required property var modelData
+            readonly property bool main: modelData.id === "main"
+            readonly property bool active: main ? !root.current : root.current?.id === modelData.id
+            readonly property bool running: !!modelData.running
+            width: body.width
+            spacing: Style.space(2)
+
+            Button {
+              id: choice
+              Layout.fillWidth: true
+              Layout.preferredHeight: Style.space(35)
+              foreground: root.ink
+              selected: row.active
+              enabled: !root.busy && !root.archived
+              Accessible.name: row.modelData.name
+              Accessible.description: row.active ? strings.t("current") : row.running ? strings.t("running") : ""
+              tooltipText: row.running && !row.active ? strings.t("running") : ""
+              onClicked: {
+                if (row.active && (row.main || row.running)) root.close()
+                else if (row.main) root.call("home", {})
+                else root.call("open", {id: row.modelData.id})
+              }
+
+              RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Style.space(6)
+                anchors.rightMargin: Style.space(8)
+                spacing: Style.space(9)
+                Label {
+                  visible: row.main
+                  Layout.preferredWidth: Style.space(23)
+                  horizontalAlignment: Text.AlignHCenter
+                  font.pixelSize: Style.font.icon
+                  text: "󰚡"
+                }
+                Badge {
+                  visible: !row.main
+                  Layout.preferredWidth: Style.space(23)
+                  Layout.preferredHeight: Style.space(23)
+                  record: row.modelData
+                }
+                Label {
+                  Layout.fillWidth: true
+                  Layout.minimumWidth: 0
+                  text: row.modelData.name
+                  font.bold: row.active
+                }
+                Label {
+                  visible: row.active
+                  text: "✓"
+                  font.bold: true
+                  color: Commons.Color.accent
+                }
+                Rectangle {
+                  visible: row.running && !row.active && !root.archived
+                  implicitWidth: Style.space(6)
+                  implicitHeight: implicitWidth
+                  radius: width / 2
+                  color: Commons.Color.accent
                 }
               }
-              Button {
-                foreground: root.ink
-                enabled: !root.busy
-                text: root.archived ? strings.t("restore") : ""
-                iconText: root.archived ? "" : "󰲶"
-                tooltipText: root.archived ? "" : strings.t("edit")
-                onClicked: root.archived ? root.call("restore", {id: row.modelData.id}) : root.showEditor(row.modelData)
-              }
+            }
+            Button {
+              visible: !row.main
+              foreground: root.ink
+              enabled: !root.busy
+              text: root.archived ? strings.t("restore") : ""
+              iconText: root.archived ? "" : "󰲶"
+              Accessible.name: root.archived ? strings.t("restore") : strings.t("edit")
+              tooltipText: root.archived ? "" : strings.t("edit")
+              onClicked: root.archived ? root.call("restore", {id: row.modelData.id}) : root.showEditor(row.modelData)
             }
           }
         }
-      }
-      Button {
-        width: parent.width
-        visible: !root.archived && root.records.some(r => r.archived)
-        foreground: root.ink
-        leftAlign: true
-        text: strings.t("archived")
-        iconText: "󱈎"
-        onClicked: root.archived = true
+        PanelSeparator { visible: !root.archived; foreground: root.ink }
+        Button {
+          width: parent.width
+          visible: !root.archived
+          text: strings.t("new")
+          iconText: "󰐕"
+          leftAlign: true
+          foreground: root.ink
+          enabled: !root.busy
+          onClicked: root.showEditor(null)
+        }
+        Button {
+          width: parent.width
+          visible: !root.archived && root.records.some(r => r.archived)
+          foreground: root.ink
+          leftAlign: true
+          text: strings.t("archived")
+          iconText: "󱈎"
+          onClicked: root.archived = true
+        }
       }
     }
   }
