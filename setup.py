@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 import tempfile
 
 from native.route import COMMANDS
@@ -105,7 +106,18 @@ def setup(install, apply):
                 changes.append(path)
         elif install:
             changes.append(path)
+    if install:
+        builder = ROOT / "controller/build"
+        if not os.access(builder, os.X_OK) or not os.access(ROOT / "native/navigate", os.X_OK):
+            raise ValueError("Missing executable controller/build or native/navigate")
+        print(f"Build the Go controller offline at {ROOT / 'native/facets'}")
+        if apply:
+            # Build before making any change to launchers or personal bindings.
+            subprocess.run([builder], cwd=ROOT, check=True)
     if before == after and not changes:
+        if install and not apply:
+            print("Preview only. Add --apply to rebuild the controller.")
+            return
         print("No changes needed.")
         return
 
@@ -150,5 +162,5 @@ if __name__ == "__main__":
     options = parser.parse_args()
     try:
         setup(options.action == "install", options.apply)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Setup stopped: {error}\n")

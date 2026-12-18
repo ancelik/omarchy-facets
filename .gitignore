@@ -26,3 +26,7 @@ profile.json
 views.json
 backups/
 screenshots/
+
+# Build the native controller locally
+/native/facets
+/native/.facets.*/

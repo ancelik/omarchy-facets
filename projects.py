@@ -395,6 +395,20 @@ def log_error():
         traceback.print_exc(file=log)
 
 
+def prepare(project):
+    """Initialize metadata or start one broker under the Go controller's lock."""
+    if not os.path.samestat(os.fstat(3), (STATE / "lock").stat()):
+        raise ValueError("Missing controller lock")
+    fcntl.flock(3, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    os.set_inheritable(3, False)
+    registry.initialize()
+    if project:
+        record = next((r for r in registry.records() if r["id"] == project and not r["archived"]), None)
+        if not record:
+            raise ValueError("Unknown facet")
+        start(record)
+
+
 def main():
     os.umask(0o077)
     STATE.mkdir(mode=0o700, exist_ok=True)
@@ -404,6 +418,8 @@ def main():
         _serving = True
         return serve(sys.stdin, sys.stdout)
     try:
+        if action == "prepare":
+            return prepare(sys.argv[2])
         with (STATE / "lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             payload = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}

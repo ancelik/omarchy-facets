@@ -12,7 +12,8 @@ if path:sub(1, #prefix) ~= prefix then hl.env("PATH", prefix .. path) end
 
 -- Inspect the completed configuration outside the compositor. Hyprland's
 -- Lua API cannot enumerate bindings and synchronous self-IPC would block it.
-local controller = '/usr/bin/python -EsB "$HOME/.config/omarchy/plugins/io.github.ancelik.facets/projects.py" '
+local plugin = '$HOME/.config/omarchy/plugins/io.github.ancelik.facets'
+local controller = '"' .. plugin .. '/native/navigate" '
 local shortcuts = {
   next = {"SUPER + Page_Down", "Next facet"},
   previous = {"SUPER + Page_Up", "Previous facet"},
@@ -27,7 +28,7 @@ function P.bind_facet(action)
   o.bind(row[1], row[2], 'reply=$(' .. jump .. ' 2>&1); ' .. fallback .. controller .. action .. ';; esac')
   shortcuts[action] = nil
 end
-hl.timer(function() hl.exec_cmd(controller .. "bindings") end, {type="oneshot", timeout=150})
+hl.timer(function() hl.exec_cmd('/usr/bin/python -EsB "' .. plugin .. '/projects.py" bindings') end, {type="oneshot", timeout=150})
 
 local function valid(id)
   return id and (id:match("^[abc]$") or (#id == 16 and id:match("^[0-9a-f]+$")))

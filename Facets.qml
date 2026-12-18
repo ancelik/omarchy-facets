@@ -51,6 +51,7 @@ BarWidget {
   readonly property bool busy: request.running
   readonly property color ink: Commons.Color.popups.text
   readonly property string helper: decodeURIComponent(String(Qt.resolvedUrl("projects.py")).replace(/^file:\/\//, ""))
+  readonly property string controllerPath: decodeURIComponent(String(Qt.resolvedUrl("native/navigate")).replace(/^file:\/\//, ""))
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -75,7 +76,7 @@ BarWidget {
   Process {
     id: navigator
     property bool listPending: false
-    command: ["/usr/bin/python", "-EsBu", root.helper, "serve"]
+    command: [root.controllerPath, "serve"]
     running: !!root.bar && ipc.enabled
     stdinEnabled: true
     onStarted: ipc.jump("list")
@@ -122,7 +123,10 @@ BarWidget {
       if (jump(action === "home" ? "main" : payload.id)) return
     }
     request.action = action
-    request.command = ["/usr/bin/python", "-EsB", helper, action, JSON.stringify(payload)]
+    if (action === "home" || action === "open" || action === "list")
+      request.command = [controllerPath, action === "open" ? payload.id : action === "home" ? "main" : "list"]
+    else
+      request.command = ["/usr/bin/python", "-EsB", helper, action, JSON.stringify(payload)]
     request.running = true
   }
   function applyResult(raw) {

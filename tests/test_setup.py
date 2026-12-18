@@ -16,8 +16,12 @@ class SetupTests(unittest.TestCase):
         self.home = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.plugin = self.home / ".config/omarchy/plugins/example.projects"
         (self.plugin / "native").mkdir(parents=True)
-        for name in ("setup.py", "native/route.py", "native/projects.lua"):
+        for name in ("setup.py", "native/route.py", "native/projects.lua", "native/navigate"):
             shutil.copy2(ROOT / name, self.plugin / name)
+        (self.plugin / "controller").mkdir()
+        self.builder = self.plugin / "controller/build"
+        self.builder.write_text('#!/bin/sh\ntouch native/facets\n')
+        self.builder.chmod(0o700)
         (self.plugin / "manifest.json").write_text(json.dumps({"id": self.plugin.name}))
         self.bindings = self.home / ".config/hypr/bindings.lua"
         self.bindings.parent.mkdir()
@@ -36,14 +40,23 @@ class SetupTests(unittest.TestCase):
 
     def test_default_does_not_write_and_wrong_location_is_refused(self):
         self.assertIn("--apply", self.cli("install"))
+        self.assertFalse((self.plugin / "native/facets").exists())
         self.assertEqual(self.bindings.read_bytes(), self.before)
         self.assertFalse((self.home / ".local").exists())
         (self.plugin / "manifest.json").write_text('{"id":"different.plugin"}')
         self.assertIn("different.plugin", self.cli("install", "--apply", success=False))
         self.assertFalse((self.home / ".local").exists())
 
+    def test_build_failure_leaves_launchers_and_config_alone(self):
+        self.builder.write_text("#!/bin/sh\nexit 1\n")
+        self.cli("install", "--apply", success=False)
+        self.assertEqual(self.bindings.read_bytes(), self.before)
+        self.assertFalse(self.state.exists())
+        self.assertFalse(self.menu.exists())
+
     def test_round_trip_preserves_edits_modes_and_backups(self):
         self.cli("install", "--apply")
+        self.assertTrue((self.plugin / "native/facets").exists())
         installed = self.bindings.read_bytes()
         self.assertTrue(installed.startswith(self.before))
         self.assertIn(b"/example.projects/native/projects.lua", installed)

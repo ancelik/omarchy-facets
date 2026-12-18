@@ -18,7 +18,8 @@ Facets requires Omarchy’s Lua-based Hyprland configuration, the stock Omarchy 
 | Component | Used for |
 | --- | --- |
 | Omarchy shell, Quickshell, Hyprland, UWSM | Bar, shortcuts, workspaces, main facet launchers |
-| Python 3.13+, Bash, Bubblewrap with unprivileged user namespaces, D-Bus | Controller, app sessions, mounts and launcher integration |
+| Go 1.23+ on your PATH | Local controller build during setup and updates |
+| Python 3.13+, Bash, Bubblewrap with unprivileged user namespaces, D-Bus | Profile management, app sessions, mounts and launcher integration |
 | Foot, GTK 3's `gtk-launch`, GNOME Keyring, GDBus and `systemd-creds` with user-scoped host encryption | Terminals, desktop entries and private keyring auto-unlock |
 | Folio, xdg-desktop-portal and its GTK fallback | File manager and portal-based file and folder selection |
 | ImageMagick 7 | Validating and resizing facet logos |
@@ -38,7 +39,7 @@ Install the apps you use separately. The current launch mappings expect Omarchy�
    /usr/bin/python -EsB setup.py install
    ```
 
-2. The preview lists the files it will change. If you agree, apply the integration, reload Hyprland and check for errors.
+2. The preview lists the files it will change. Applying it builds the Go controller locally before changing any launchers or bindings. If you agree, apply the integration, reload Hyprland and check for errors.
 
    ```sh
    /usr/bin/python -EsB setup.py install --apply
@@ -87,7 +88,7 @@ The facet shortcuts cycle through Main and all visible facets in menu order, ope
 
 For a different account, switch facets and start a **new** app from the menu. Menu labels depend on the apps you install. Complete sign-in using the facet's browser. The app and identity provider determine when a login expires.
 
-The dropdown and shortcuts share one controller across monitors. It waits for requests from the shell without polling. The first visit starts the facet’s private app session. Later switches reuse it. Desktop input is available while Omarchy reveals the incoming wallpaper on both monitors. The reveal follows Omarchy’s animation setting. Facets that both follow Main keep the same wallpaper.
+The dropdown and shortcuts share one Go controller across monitors. It reads commands from the bar through a private pipe, checks both the session and workspace selection, then sends the wallpaper and colors to Omarchy’s shell socket. It waits for requests without polling. The first visit starts the facet’s private app session. Later switches reuse it. Desktop input is available while Omarchy reveals the incoming wallpaper on both monitors. The reveal follows Omarchy’s animation setting. Facets that both follow Main keep the same wallpaper.
 
 **Super + Ctrl + T** opens Omarchy’s theme picker. A choice on Main changes the system theme. A choice in another facet pins the palette, a still wallpaper when available and supported app colors to that facet. Use the pencil and choose **Follow system theme** to follow Main again. The stock picker initially highlights Main’s theme. The facet editor shows the saved choice.
 
@@ -114,7 +115,9 @@ On startup each facet without a custom portal preference gets Omarchy’s Folio 
 
 ## Updates and removal
 
-Before changing the integration, return to Main and save your work. Existing sessions load updated app settings when they next start. Review changes with `omarchy plugin update io.github.ancelik.facets`. For updates, run the setup preview again, apply any new integration changes you accept and reload Hyprland.
+Before changing the integration, return to Main and save your work. Existing sessions load updated app settings when they next start. Review changes with `omarchy plugin update io.github.ancelik.facets`. After updating, run the setup preview and apply it again to rebuild the local controller, even when the bindings are unchanged. Reload Hyprland and restart the bar with `omarchy restart shell`. Open apps and saved facets stay in place.
+
+The build uses the Go standard library offline and writes `native/facets` inside the plugin directory. No executable is shipped in the repository. If the binary is missing during an update, `native/navigate` uses the previous Python controller until you rebuild and reload the shell. You can rebuild just the controller with `./controller/build` from the installed plugin directory.
 
 To remove Facets, run the uninstall preview while the plugin is still installed. If the plan is correct, apply it before removing the plugin itself.
 
@@ -137,6 +140,8 @@ Check `hyprctl configerrors` and `$XDG_RUNTIME_DIR/omarchy-projects/projects.log
 Run the checks on Omarchy from the repository root.
 
 ```sh
+./controller/build
+(cd controller && go test ./... && go vet ./...)
 omarchy plugin validate .
 omarchy agent look plugin .
 env OMARCHY_PROJECTS_TEST_BWRAP=1 /usr/bin/python -EsB -m unittest discover -s tests

@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+# Build only the reviewed local sources. No runtime compiler or network access.
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+if ! command -v go >/dev/null; then
+  echo "Building Facets requires Go 1.23 or newer on PATH." >&2
+  exit 1
+fi
+umask 077
+export CGO_ENABLED=0 GOENV=off GOFLAGS='' GOWORK=off GOPROXY=off GOTOOLCHAIN=local
+target=../native/facets
+if [[ -L $target || ( -e $target && ! -f $target ) ]]; then
+  echo "Refusing to replace an unexpected controller path." >&2
+  exit 1
+fi
+stage=$(mktemp -d ../native/.facets.XXXXXXXX)
+trap 'rm -f -- "$stage/facets"; rmdir -- "$stage"' EXIT
+go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o "$stage/facets" .
+chmod 700 "$stage/facets"
+mv -fT -- "$stage/facets" "$target"

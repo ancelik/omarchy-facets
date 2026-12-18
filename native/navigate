@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# Exec retains the bar's private stdin/stdout pipe. A plugin update may have
+# replaced the directory before the new controller has been built.
+set -euo pipefail
+here=${0%/*}
+if [[ -x "$here/facets" ]]; then
+  exec "$here/facets" "$@"
+fi
+
+case "${1-}" in
+  serve|next|previous|list) action=$1; set -- "$action" ;;
+  main) set -- home ;;
+  *)
+    [[ ${1-} =~ ^([abc]|[a-f0-9]{16})$ ]] || exit 2
+    set -- open "{\"id\":\"$1\"}"
+    ;;
+esac
+exec /usr/bin/python -EsBu "$here/../projects.py" "$@"
