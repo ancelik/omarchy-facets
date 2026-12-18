@@ -19,6 +19,7 @@ BarWidget {
   property bool archived: false
   property var records: []
   property var availableThemes: []
+  property var themeAccents: ({})
   function syncStyles() {
     if (root.bar && ipc.enabled && records.some(r => r.running))
       Quickshell.execDetached(["/usr/bin/python", "-EsB", helper, "style"])
@@ -101,6 +102,7 @@ BarWidget {
     for (const item of peers.includes(root) ? peers : [root, ...peers]) {
       if (!item) continue
       if (Array.isArray(reply.themes)) item.availableThemes = reply.themes
+      if (reply.accents) item.themeAccents = reply.accents
       item.records = reply.items
     }
   }
@@ -114,6 +116,19 @@ BarWidget {
   function showEditor(row) {
     close()
     Qt.callLater(() => editor.edit(row))
+  }
+  function menuAccent(record) {
+    const value = themeAccents[record.theme || ""]
+    const accent = /^#[0-9a-f]{6}$/i.test(value) ? Qt.color(value)
+      : record.theme && record.color ? Qt.color(record.color) : Commons.Color.accent
+    // Opposite light/dark palettes can hide the pencil or status mark.
+    for (let i = 0; i < 10; i++) {
+      const tone = Util.mix(accent, ink, i / 10)
+      const background = Util.luminance(Util.mix(Commons.Color.popups.background, tone, Style.selectedFillAlpha)) + 0.05
+      const luminance = Util.luminance(tone) + 0.05
+      if (Math.max(luminance, background) >= 3 * Math.min(luminance, background)) return tone
+    }
+    return ink
   }
   function call(action, payload) {
     if (busy) return
@@ -349,21 +364,33 @@ BarWidget {
             if (!root.archived) items.unshift({ id: "main", name: strings.t("home") })
             return items
           }
-          RowLayout {
+          Item {
             id: row
             required property var modelData
             readonly property bool main: modelData.id === "main"
             readonly property bool active: main ? !root.current : root.current?.id === modelData.id
             readonly property bool running: !!modelData.running
+            readonly property color tint: root.menuAccent(modelData)
             width: body.width
-            spacing: Style.space(2)
+            height: Math.max(Style.space(35), edit.implicitHeight)
 
+            // One native button paints the whole row, including the area
+            // beneath the independently clickable pencil.
             Button {
               id: choice
-              Layout.fillWidth: true
-              Layout.preferredHeight: Style.space(35)
-              foreground: root.ink
+              anchors.fill: parent
+              hasCursor: edit.visible && (edit.hot || edit.activeFocus)
+              focusable: true
               selected: row.active
+              readonly property bool rowFocus: activeFocus || (edit.visible && edit.activeFocus)
+              // shell.toml can pin control colors to explicit hex values.
+              // Keep Omarchy's state opacities and widths with this row's hue.
+              color: Util.alpha(row.tint, selected ? Style.selectedFillAlpha
+                : rowFocus ? Style.focusFillAlpha : hot ? Style.hoverFillAlpha : 0)
+              borderSpec: rowFocus ? Border.flat(Util.alpha(row.tint, Style.focusBorderAlpha), Style.focusBorderWidth)
+                : hot ? Border.flat(Util.alpha(row.tint, Style.hoverBorderAlpha), Style.hoverBorderWidth)
+                : selected ? Border.flat(Util.alpha(row.tint, Style.selectedBorderAlpha), Style.selectedBorderWidth)
+                : Border.none()
               enabled: !root.busy && !root.archived
               Accessible.name: row.modelData.name
               Accessible.description: row.active ? strings.t("current") : row.running ? strings.t("running") : ""
@@ -377,7 +404,7 @@ BarWidget {
               RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Style.space(6)
-                anchors.rightMargin: Style.space(8)
+                anchors.rightMargin: Style.space(8) + (edit.visible ? edit.width : 0)
                 spacing: Style.space(9)
                 Label {
                   visible: row.main
@@ -402,20 +429,27 @@ BarWidget {
                   visible: row.active
                   text: "✓"
                   font.bold: true
-                  color: Commons.Color.accent
+                  color: row.tint
                 }
                 Rectangle {
                   visible: row.running && !row.active && !root.archived
                   implicitWidth: Style.space(6)
                   implicitHeight: implicitWidth
                   radius: width / 2
-                  color: Commons.Color.accent
+                  color: row.tint
                 }
               }
             }
             Button {
+              id: edit
+              anchors.right: parent.right
+              height: parent.height
+              width: root.archived ? implicitWidth : Style.space(34)
               visible: !row.main
-              foreground: root.ink
+              focusable: true
+              color: "transparent"
+              borderSpec: Border.none()
+              foreground: hot || activeFocus ? row.tint : root.ink
               enabled: !root.busy
               text: root.archived ? strings.t("restore") : ""
               iconText: root.archived ? "" : "󰲶"

@@ -61,13 +61,18 @@ class ControllerTests(unittest.TestCase):
         p.stdin.flush()
         msg = self.receive(p)
         self.assertEqual(msg.pop("command"), "list")
+        self.assertEqual(msg.pop("accents"), {"": ""})
         self.assertEqual(msg, self.helper("list"))
         self.assertEqual(msg["items"], [])
+        palette = self.home / ".local/state/omarchy/current/theme/colors.toml"
+        palette.parent.mkdir(parents=True)
+        palette.write_text('accent = "#8D5C4A"')
         self.helper("save", name="Example", color="#5F5F5F")
         p.stdin.write("list\n")
         p.stdin.flush()
         msg = self.receive(p)
         self.assertEqual(msg["items"], self.helper("list")["items"])
+        self.assertEqual(msg["accents"], {"": "#8D5C4A"})
 
     @unittest.skipUnless(os.environ.get("OMARCHY_PROJECTS_TEST_BWRAP") == "1", "requires real mounts")
     def test_open_and_reuse(self):
@@ -102,6 +107,7 @@ class ControllerTests(unittest.TestCase):
                 answer(f'/eval o.projects.show("{target}",{{["TEST-1"]={slot}}},"TEST-1")', "ok")
                 answer("j/monitors", monitor(target))
                 reply = self.receive(p)
+                self.assertNotIn("accents", reply)
                 self.assertEqual(reply["items"], [dict(item, running=True)])
                 self.assertEqual((self.state / "current").read_text(), target)
                 marker = (self.state / key).read_bytes()

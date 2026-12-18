@@ -67,7 +67,7 @@ The setup script backs up `bindings.lua` under `~/.local/state/omarchy-projects/
 
 A fresh install starts with **Main facet** only. Click its name or arrow **before the workspace numbers** on either monitor and choose **New facet**. Enter a name, optionally choose a color, logo or theme, then select **Save**. Main always stays in the list.
 
-Select a facet from the dropdown to switch both displays. A checkmark shows the current facet. A dot means the facet is running in the background. Choose **Main facet** to return to your original desktop. On a vertical bar, click the badge to open the dropdown.
+Select a facet from the dropdown to switch both displays. Each row highlights in its facet’s theme accent. Main and facets following the system theme use Main’s accent. A checkmark shows the current facet. A dot means the facet is running in the background. Choose **Main facet** to return to your original desktop. On a vertical bar, click the badge to open the dropdown.
 
 Click the pencil beside any added facet to edit it or choose **Remove facet**. Save any work before confirming removal of a running facet, since this quits its apps. Removing the active facet returns you to Main. Removal hides the entry and keeps the profile, saved sign-ins, app data and files. Choose **Removed facets** → **Restore** to bring it back. Existing installations keep their facets on upgrade.
 

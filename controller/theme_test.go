@@ -139,3 +139,31 @@ func TestThemeFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestMenuAccents(t *testing.T) {
+	c := controller{home: t.TempDir()}
+	write := func(dir, text string) {
+		t.Helper()
+		path := filepath.Join(c.home, dir)
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "colors.toml"), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const main = ".local/state/omarchy/current/theme"
+	const themes = ".config/omarchy/themes/"
+	write(main, "color4 = '#aA1111' # legacy\r\n")
+	write(themes+"example", "accent = #001122\n  accent = \"#663399\" # pinned\ncolor4 = '#ff0000'")
+	write(themes+"malformed", "accent = \"#123456\" trailing text\ncolor4 = 'invalid'")
+	items := []item{{}, {Theme: "example"}, {Theme: "example"}, {Theme: "malformed"}, {Theme: "../unsafe"}}
+	accents := c.menuAccents(items)
+	if len(accents) != 3 || accents[""] != "#aA1111" || accents["example"] != "#663399" || accents["malformed"] != "" {
+		t.Fatalf("unexpected palette entries %v", accents)
+	}
+	write(main, "accent = '#008866'")
+	if got := c.menuAccents(items)[""]; got != "#008866" {
+		t.Fatalf("stale system accent %q", got)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -57,16 +58,57 @@ func (c *controller) style(id, theme string) error {
 	return atomicWrite(marker, nil)
 }
 
-func themePayload(palette, name string) string {
+func paletteFile(palette, name string) []byte {
 	path, err := filepath.EvalSymlinks(filepath.Join(palette, name))
 	if err != nil {
-		return ""
+		return nil
 	}
 	data, err := readBounded(path, 256<<10)
 	if err != nil {
-		return ""
+		return nil
 	}
-	return base64.StdEncoding.EncodeToString(data)
+	return data
+}
+
+func themePayload(palette, name string) string {
+	return base64.StdEncoding.EncodeToString(paletteFile(palette, name))
+}
+
+// Match the palette entries accepted by Omarchy's Color.loadColors.
+var accentLine = regexp.MustCompile(`(?m)^[ \t]*(accent|color4)[ \t]*=[ \t]*("#[[:xdigit:]]{6}"|'#[[:xdigit:]]{6}'|#[[:xdigit:]]{6})[ \t]*(?:#.*)?\r?$`)
+
+func paletteAccent(raw []byte) string {
+	var accent, blue string
+	for _, m := range accentLine.FindAllSubmatch(raw, -1) {
+		color := strings.Trim(string(m[2]), `"'`)
+		if string(m[1]) == "accent" {
+			accent = color
+		} else {
+			blue = color
+		}
+	}
+	if accent != "" {
+		return accent
+	}
+	return blue
+}
+
+// Read each distinct palette once when listing, never on hover or switch.
+// The empty theme follows Main even when a pinned facet owns the shell.
+func (c *controller) menuAccents(items []item) map[string]string {
+	system := filepath.Join(c.home, ".local/state/omarchy/current/theme")
+	result := map[string]string{"": paletteAccent(paletteFile(system, "colors.toml"))}
+	for _, r := range items {
+		if _, seen := result[r.Theme]; seen || !profileTheme.MatchString(r.Theme) {
+			continue
+		}
+		raw := paletteFile(filepath.Join(c.home, ".config/omarchy/themes", r.Theme), "colors.toml")
+		if len(raw) == 0 {
+			raw = paletteFile(filepath.Join("/usr/share/omarchy/themes", r.Theme), "colors.toml")
+		}
+		result[r.Theme] = paletteAccent(raw)
+	}
+	return result
 }
 
 // Mirror omarchy-shell's display-specific socket naming. MD5 is a name

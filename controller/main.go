@@ -19,10 +19,11 @@ import (
 )
 
 type response struct {
-	Command string    `json:"command"`
-	Items   []item    `json:"items"`
-	Themes  *[]string `json:"themes,omitempty"`
-	Error   string    `json:"error,omitempty"`
+	Command string            `json:"command"`
+	Items   []item            `json:"items"`
+	Themes  *[]string         `json:"themes,omitempty"`
+	Accents map[string]string `json:"accents,omitempty"`
+	Error   string            `json:"error,omitempty"`
 }
 
 func (c *controller) logFailure(message string) {
@@ -129,6 +130,7 @@ func (c *controller) navigate(command string, reply *response) error {
 	target := command
 	switch command {
 	case "list":
+		reply.Accents = c.menuAccents(items)
 		// A problem listing installed themes must not hide saved facets.
 		if reply.Themes, err = c.choices(); err != nil {
 			c.logFailure("Could not list themes.")
