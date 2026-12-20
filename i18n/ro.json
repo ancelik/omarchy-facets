@@ -27,5 +27,10 @@
   "badLogo": "Alege o imagine locală PNG, JPEG sau WebP de cel mult 4 MB și 4096 × 4096 pixeli.",
   "failed": "Nu s-a putut actualiza fațeta. Verifică jurnalul modulului Facets.",
   "theme": "Temă",
-  "follow": "Urmează tema sistemului"
+  "follow": "Urmează tema sistemului",
+  "update": "Actualizează Facets",
+  "updating": "Se actualizează…",
+  "upToDate": "Facets este la zi.",
+  "updateFailed": "Nu s-a putut actualiza Facets. Verifică jurnalul modulului Facets.",
+  "updateBlocked": "S-au detectat modificări locale. Actualizează manual Facets."
 }

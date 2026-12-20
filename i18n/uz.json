@@ -27,5 +27,10 @@
   "badLogo": "Kompyuterdan 4 MB va 4096 × 4096 pikseldan oshmaydigan PNG, JPEG yoki WebP rasmini tanlang.",
   "failed": "Qirrani yangilab boʻlmadi. Facets jurnalini tekshiring.",
   "theme": "Mavzu",
-  "follow": "Tizim mavzusidan foydalanish"
+  "follow": "Tizim mavzusidan foydalanish",
+  "update": "Facets dasturini yangilash",
+  "updating": "Yangilanmoqda…",
+  "upToDate": "Facets dasturining eng soʻnggi versiyasi oʻrnatilgan.",
+  "updateFailed": "Facets dasturini yangilab boʻlmadi. Facets jurnalini tekshiring.",
+  "updateBlocked": "Mahalliy oʻzgarishlar aniqlandi. Facets dasturini qoʻlda yangilang."
 }

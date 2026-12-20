@@ -27,5 +27,10 @@
   "badLogo": "Pasirinkite vietinį PNG, JPEG arba WebP paveikslą iki 4 MB ir 4096 × 4096 pikselių.",
   "failed": "Nepavyko atnaujinti fasetės. Patikrinkite „Facets“ žurnalą.",
   "theme": "Apipavidalinimas",
-  "follow": "Naudoti sistemos apipavidalinimą"
+  "follow": "Naudoti sistemos apipavidalinimą",
+  "update": "Atnaujinti „Facets“",
+  "updating": "Atnaujinama…",
+  "upToDate": "Įdiegta naujausia „Facets“ versija.",
+  "updateFailed": "Nepavyko atnaujinti „Facets“. Patikrinkite „Facets“ žurnalą.",
+  "updateBlocked": "Aptikta vietinių pakeitimų. Atnaujinkite „Facets“ rankiniu būdu."
 }

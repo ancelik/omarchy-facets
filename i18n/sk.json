@@ -27,5 +27,10 @@
   "badLogo": "Vyberte miestny obrázok PNG, JPEG alebo WebP do 4 MB a 4096 × 4096 pixelov.",
   "failed": "Nepodarilo sa aktualizovať fasetu. Skontrolujte denník doplnku Facets.",
   "theme": "Motív",
-  "follow": "Použiť systémový motív"
+  "follow": "Použiť systémový motív",
+  "update": "Aktualizovať Facets",
+  "updating": "Aktualizuje sa…",
+  "upToDate": "Doplnok Facets je aktuálny.",
+  "updateFailed": "Nepodarilo sa aktualizovať Facets. Skontrolujte denník doplnku Facets.",
+  "updateBlocked": "Zistili sa miestne zmeny. Aktualizujte Facets ručne."
 }

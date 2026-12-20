@@ -19,6 +19,7 @@ Facets requires Omarchy’s Lua-based Hyprland configuration, the stock Omarchy 
 | --- | --- |
 | Omarchy shell, Quickshell, Hyprland, UWSM | Bar, shortcuts, workspaces, main facet launchers |
 | Go 1.23+ on your PATH | Local controller build during setup and updates |
+| Git, systemd user services, Qt 6's `qmlformat` and Lua's `luac` | One-click updates from GitHub and syntax checks before installation |
 | Python 3.13+, Bash, Bubblewrap with unprivileged user namespaces, D-Bus | Profile management, app sessions, mounts and launcher integration |
 | Foot, GTK 3's `gtk-launch`, GNOME Keyring, GDBus and `systemd-creds` with user-scoped host encryption | Terminals, desktop entries and private keyring auto-unlock |
 | Folio, xdg-desktop-portal and its GTK fallback | File manager and portal-based file and folder selection |
@@ -36,13 +37,13 @@ Install the apps you use separately. The current launch mappings expect Omarchy�
    ```sh
    omarchy plugin add https://github.com/ancelik/omarchy-facets
    cd ~/.config/omarchy/plugins/io.github.ancelik.facets
-   /usr/bin/python -EsB setup.py install
+   /usr/bin/python -EsB setup.py install --enable
    ```
 
-2. The preview lists the files it will change. Applying it builds the Go controller locally before changing any launchers or bindings. If you agree, apply the integration, reload Hyprland and check for errors.
+2. Review the preview. Applying it builds the Go controller locally, installs the launchers and bindings, then places Facets on the bar and checks that Omarchy reports it as enabled. It takes the existing workspace widget's place or uses the left side if that slot is empty. Reload Hyprland and check for errors.
 
    ```sh
-   /usr/bin/python -EsB setup.py install --apply
+   /usr/bin/python -EsB setup.py install --enable --apply
    hyprctl reload
    hyprctl configerrors
    ```
@@ -55,11 +56,7 @@ Install the apps you use separately. The current launch mappings expect Omarchy�
 
    It should resolve to `~/.config/omarchy/plugins/io.github.ancelik.facets/native/route.py`. If it resolves to the system setter, use the facet editor until `~/.local/bin` comes before the system directories in your login shell’s PATH.
 
-4. Once the configuration check is clear, enable the widget. It replaces Omarchy’s built-in workspace row with the facet button and workspace numbers together.
-
-   ```sh
-   omarchy plugin enable io.github.ancelik.facets
-   ```
+Omit `--enable` to install only the native integration. You can add the widget later with `omarchy bar put io.github.ancelik.facets`. Repeating setup with `--enable --apply` also checks the bar when the launchers and bindings are already installed. It preserves a widget you have moved.
 
 The setup script backs up `bindings.lua` under `~/.local/state/omarchy-projects/backups/` and appends a marked include of [native/projects.lua](native/projects.lua). It creates links to the launcher router in `~/.local/state/omarchy-projects/bin/`, prepended to Hyprland's search path. Links for `uwsm-app`, `omarchy-launch-tui`, `omarchy-agent` and `omarchy-theme-set` also go in `~/.local/bin/` for login-shell menu launches. Main facet requests delegate to system commands. The script refuses to replace existing launchers. No setup command downloads applications or requires root.
 
@@ -115,7 +112,11 @@ On startup each facet without a custom portal preference gets Omarchy’s Folio 
 
 ## Updates and removal
 
-Before changing the integration, return to Main and save your work. Existing sessions load updated app settings when they next start. Review changes with `omarchy plugin update io.github.ancelik.facets`. After updating, run the setup preview and apply it again to rebuild the local controller, even when the bindings are unchanged. Reload Hyprland and restart the bar with `omarchy restart shell`. Open apps and saved facets stay in place.
+Open the Facets dropdown and choose **Update Facets**. The number beside the button is the installed version. Clicking the button fetches the latest commit from [the GitHub main branch](https://github.com/ancelik/omarchy-facets/tree/main) and installs it without a separate review prompt. There are no background checks.
+
+Facets validates the plugin, checks QML and Lua syntax, and builds the Go controller offline in a temporary directory. If a check or build fails, the current version stays installed. A successful update reloads Omarchy's plugins automatically, closing the dropdown. Hyprland reloads only if the workspace integration changed. Open apps and saved facets stay in place. Existing sessions pick up updated app settings when they next start.
+
+The button requires a clean `main` checkout of the official HTTPS repository and a fast-forward update. For a fork, local edits or a manual review, inspect the installed checkout before updating. With a standard installation you can review changes using `omarchy plugin update io.github.ancelik.facets`. After a manual update, repeat the setup preview and apply steps to rebuild the controller, then run `omarchy-shell shell reloadPlugins`.
 
 The build uses the Go standard library offline and writes `native/facets` inside the plugin directory. No executable is shipped in the repository. If the binary is missing during an update, `native/navigate` uses the previous Python controller until you rebuild and reload the shell. You can rebuild just the controller with `./controller/build` from the installed plugin directory.
 
@@ -135,7 +136,9 @@ Removing the active clone restores Omarchy’s stock workspace widget. If needed
 
 ## Troubleshooting and tests
 
-Check `hyprctl configerrors` and `$XDG_RUNTIME_DIR/omarchy-projects/projects.log`. If launcher aliases are missing, inspect the setup preview. For a stale bar after a plugin update, use `omarchy restart shell`.
+**Missing from the bar?** The native integration can be installed while the widget is disabled. Run `omarchy bar put io.github.ancelik.facets` and check `omarchy plugin list` for an enabled Facets entry. The command preserves the rest of the layout.
+
+For a failed update, check `$XDG_RUNTIME_DIR/omarchy-projects/projects.log` and `journalctl --user -u omarchy-facets-update.service`. Check `hyprctl configerrors` for shortcut problems. If launcher aliases are missing, inspect the setup preview.
 
 Run the checks on Omarchy from the repository root.
 

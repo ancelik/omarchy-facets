@@ -27,5 +27,10 @@
   "badLogo": "컴퓨터에서 4 MB 이하, 4096 × 4096픽셀 이하의 PNG, JPEG 또는 WebP 이미지를 선택하세요.",
   "failed": "패싯을 업데이트할 수 없습니다. Facets 로그를 확인하세요.",
   "theme": "테마",
-  "follow": "시스템 테마 따르기"
+  "follow": "시스템 테마 따르기",
+  "update": "Facets 업데이트",
+  "updating": "업데이트 중…",
+  "upToDate": "Facets가 최신 버전입니다.",
+  "updateFailed": "Facets를 업데이트할 수 없습니다. Facets 로그를 확인하세요.",
+  "updateBlocked": "로컬 변경 사항이 감지되었습니다. Facets를 수동으로 업데이트하세요."
 }

@@ -20,7 +20,7 @@ class SetupTests(unittest.TestCase):
             shutil.copy2(ROOT / name, self.plugin / name)
         (self.plugin / "controller").mkdir()
         self.builder = self.plugin / "controller/build"
-        self.builder.write_text('#!/bin/sh\ntouch native/facets\n')
+        self.builder.write_text('#!/bin/sh\n: > native/facets\n')
         self.builder.chmod(0o700)
         (self.plugin / "manifest.json").write_text(json.dumps({"id": self.plugin.name}))
         self.bindings = self.home / ".config/hypr/bindings.lua"
@@ -30,10 +30,26 @@ class SetupTests(unittest.TestCase):
         self.bindings.chmod(0o640)
         self.state = self.home / ".local/state/omarchy-projects"
         self.menu = self.home / ".local/bin"
+        # Only our stub is on PATH, so no test can reach the desktop's bar.
+        self.bin = self.home / "bin"
+        self.bin.mkdir()
+        self.calls = self.home / "calls"
+        self.plugins = self.home / "plugins.json"
+        self.plugins.write_text(json.dumps([{"id": self.plugin.name, "enabled": True}]))
+        omarchy = self.bin / "omarchy"
+        omarchy.write_text("""#!/bin/sh
+echo "$*" >> "$HOME/calls"
+case "$*" in
+    "bar put example.projects") [ -L "$HOME/.local/bin/uwsm-app" ] ;;
+    "plugin list --json") /usr/bin/cat "$HOME/plugins.json" ;;
+    *) exit 1 ;;
+esac
+""")
+        omarchy.chmod(0o700)
 
     def cli(self, *args, success=True):
         result = subprocess.run([sys.executable, "-EsB", self.plugin / "setup.py", *args],
-                                env={"HOME": str(self.home), "PATH": "/usr/bin"},
+                                env={"HOME": str(self.home), "PATH": str(self.bin)},
                                 cwd=self.home, capture_output=True, text=True)
         self.assertEqual(result.returncode == 0, success, result.stderr)
         return result.stdout + result.stderr
@@ -49,10 +65,47 @@ class SetupTests(unittest.TestCase):
 
     def test_build_failure_leaves_launchers_and_config_alone(self):
         self.builder.write_text("#!/bin/sh\nexit 1\n")
-        self.cli("install", "--apply", success=False)
+        self.cli("install", "--enable", "--apply", success=False)
+        self.assertFalse(self.calls.exists())
         self.assertEqual(self.bindings.read_bytes(), self.before)
         self.assertFalse(self.state.exists())
         self.assertFalse(self.menu.exists())
+
+    def test_bar_placement_is_opt_in(self):
+        hint = "omarchy bar put example.projects"
+        self.assertIn(hint, self.cli("install", "--enable"))
+        self.assertEqual(self.bindings.read_bytes(), self.before)
+        self.assertFalse(self.menu.exists())
+        for _ in range(2):
+            self.assertIn(hint, self.cli("install", "--apply"))
+        self.assertIn(hint, self.cli("install", "--enable"))
+        installed = self.bindings.read_bytes()
+        self.assertIn("--enable requires install", self.cli("uninstall", "--enable", "--apply", success=False))
+        self.assertEqual(self.bindings.read_bytes(), installed)
+        self.assertFalse(self.calls.exists())
+
+    def test_enable_places_and_verifies_on_first_and_repeat_install(self):
+        for _ in range(2):
+            self.assertIn("enabled on the bar", self.cli("install", "--enable", "--apply"))
+        self.assertEqual(self.calls.read_text().splitlines(), ["bar put example.projects", "plugin list --json"] * 2)
+
+    def test_enable_reports_failed_placement_before_checking_status(self):
+        (self.bin / "omarchy").write_text("#!/bin/sh\necho \"$*\" >> \"$HOME/calls\"\nexit 1\n")
+        failure = self.cli("install", "--enable", "--apply", success=False)
+        self.assertIn("omarchy bar put example.projects", failure)
+        self.assertEqual(self.calls.read_text().splitlines(), ["bar put example.projects"])
+
+    def test_enable_detects_silent_failure_and_can_retry(self):
+        for reply in ['[{"id":"example.projects","enabled":false},{"id":"other","enabled":true}]',
+                      '[]', 'invalid JSON']:
+            with self.subTest(reply=reply):
+                self.plugins.write_text(reply)
+                failure = self.cli("install", "--enable", "--apply", success=False)
+                self.assertIn("Native setup completed", failure)
+                self.assertIn("omarchy bar put example.projects", failure)
+                self.assertTrue((self.menu / "uwsm-app").is_symlink())
+        self.plugins.write_text(json.dumps([{"id": self.plugin.name, "enabled": True}]))
+        self.assertIn("enabled on the bar", self.cli("install", "--enable", "--apply"))
 
     def test_round_trip_preserves_edits_modes_and_backups(self):
         self.cli("install", "--apply")

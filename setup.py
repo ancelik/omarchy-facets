@@ -57,7 +57,7 @@ def change_link(path, target, create):
         raise ValueError(f"Launcher changed during setup: {path}")
 
 
-def setup(install, apply):
+def setup(install, apply, enable=False):
     home = Path.home()
     plugin_id = json.loads((ROOT / "manifest.json").read_text()).get("id")
     if not isinstance(plugin_id, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", plugin_id):
@@ -65,6 +65,37 @@ def setup(install, apply):
     expected = home / ".config/omarchy/plugins" / plugin_id
     if ROOT != expected:
         raise ValueError(f"Run setup.py from the plugin installed at {expected}")
+
+    # The bar can need repair even when the native integration is up to date.
+    setup_native(home, plugin_id, install, apply)
+    if not install:
+        return
+    put = ["omarchy", "bar", "put", plugin_id]
+    if not enable:
+        if apply:
+            print(f"To show Facets on the bar, run {' '.join(put)}")
+        return
+    if not apply:
+        print(f"With --apply, setup will run {' '.join(put)} and verify that the widget is enabled.")
+        return
+
+    # 'bar put' preserves existing placement and can exit successfully even
+    # when the shell was unavailable. Confirm placement with the shell.
+    try:
+        subprocess.run(put, check=True, stdout=subprocess.DEVNULL)
+        plugins = json.loads(subprocess.check_output(["omarchy", "plugin", "list", "--json"]))
+        if not isinstance(plugins, list) or not any(
+            isinstance(entry, dict) and entry.get("id") == plugin_id and entry.get("enabled") is True
+            for entry in plugins
+        ):
+            raise ValueError(f"Omarchy did not report {plugin_id} as enabled")
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise ValueError(f"Native setup completed, but bar activation could not be verified ({error}). "
+                         f"With Omarchy running, retry {' '.join(put)}") from error
+    print("Facets is enabled on the bar.")
+
+
+def setup_native(home, plugin_id, install, apply):
     target = ROOT / "native/route.py"
     if install and (not os.access(target, os.X_OK) or not (ROOT / "native/projects.lua").is_file()):
         raise ValueError("Installation needs an executable native/route.py and native/projects.lua")
@@ -118,7 +149,7 @@ def setup(install, apply):
         if install and not apply:
             print("Preview only. Add --apply to rebuild the controller.")
             return
-        print("No changes needed.")
+        print("No changes needed to launchers or bindings.")
         return
 
     if before != after:
@@ -132,7 +163,7 @@ def setup(install, apply):
         print("mount-point directories for private app and credential storage in your home.")
         print("See session.py for the paths and README.md for the account boundaries.")
         print("On reload, Facets adds Super+Page Up/Down only where free.")
-    print("These aliases route app launches and theme choices by facet. No bar changes or reloads.")
+    print("These aliases route app launches and theme choices by facet. No automatic reloads.")
     if not apply:
         print("Preview only. Add --apply to approve these changes.")
         return
@@ -159,8 +190,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "uninstall"))
     parser.add_argument("--apply", action="store_true", help="approve the changes (default is preview only)")
+    parser.add_argument("--enable", action="store_true", help="also place Facets on the bar (install only)")
     options = parser.parse_args()
+    if options.enable and options.action != "install":
+        parser.error("--enable requires install")
     try:
-        setup(options.action == "install", options.apply)
+        setup(options.action == "install", options.apply, options.enable)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Setup stopped: {error}\n")

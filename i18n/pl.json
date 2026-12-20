@@ -27,5 +27,10 @@
   "badLogo": "Wybierz lokalny obraz PNG, JPEG lub WebP do 4 MB i 4096 × 4096 pikseli.",
   "failed": "Nie udało się zaktualizować fasety. Sprawdź dziennik wtyczki Facets.",
   "theme": "Motyw",
-  "follow": "Użyj motywu systemu"
+  "follow": "Użyj motywu systemu",
+  "update": "Zaktualizuj Facets",
+  "updating": "Aktualizowanie…",
+  "upToDate": "Wtyczka Facets jest aktualna.",
+  "updateFailed": "Nie udało się zaktualizować wtyczki Facets. Sprawdź dziennik wtyczki Facets.",
+  "updateBlocked": "Wykryto lokalne zmiany. Zaktualizuj Facets ręcznie."
 }

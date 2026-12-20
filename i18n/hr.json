@@ -27,5 +27,10 @@
   "badLogo": "Odaberite lokalnu sliku PNG, JPEG ili WebP do 4 MB i 4096 × 4096 piksela.",
   "failed": "Nije moguće ažurirati fasetu. Provjerite zapisnik dodatka Facets.",
   "theme": "Tema",
-  "follow": "Prati temu sustava"
+  "follow": "Prati temu sustava",
+  "update": "Ažuriraj Facets",
+  "updating": "Ažuriranje…",
+  "upToDate": "Instalirana je najnovija verzija dodatka Facets.",
+  "updateFailed": "Nije moguće ažurirati Facets. Provjerite zapisnik dodatka Facets.",
+  "updateBlocked": "Otkrivene su lokalne promjene. Ručno ažurirajte Facets."
 }

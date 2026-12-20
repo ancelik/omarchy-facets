@@ -27,5 +27,10 @@
   "badLogo": "Pilih imej tempatan PNG, JPEG atau WebP sehingga 4 MB dan 4096 × 4096 piksel.",
   "failed": "Faset tidak dapat dikemas kini. Semak log Facets.",
   "theme": "Tema",
-  "follow": "Ikut tema sistem"
+  "follow": "Ikut tema sistem",
+  "update": "Kemas kini Facets",
+  "updating": "Mengemas kini…",
+  "upToDate": "Facets sudah menggunakan versi terkini.",
+  "updateFailed": "Facets tidak dapat dikemas kini. Semak log Facets.",
+  "updateBlocked": "Perubahan setempat dikesan. Kemas kini Facets secara manual."
 }

@@ -27,5 +27,10 @@
   "badLogo": "Chọn ảnh PNG, JPEG hoặc WebP trên máy, tối đa 4 MB và 4096 × 4096 pixel.",
   "failed": "Không thể cập nhật facet. Hãy kiểm tra nhật ký Facets.",
   "theme": "Giao diện",
-  "follow": "Theo giao diện hệ thống"
+  "follow": "Theo giao diện hệ thống",
+  "update": "Cập nhật Facets",
+  "updating": "Đang cập nhật…",
+  "upToDate": "Facets đã ở phiên bản mới nhất.",
+  "updateFailed": "Không thể cập nhật Facets. Hãy kiểm tra nhật ký Facets.",
+  "updateBlocked": "Đã phát hiện thay đổi cục bộ. Hãy cập nhật Facets theo cách thủ công."
 }

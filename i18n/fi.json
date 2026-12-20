@@ -27,5 +27,10 @@
   "badLogo": "Valitse paikallinen PNG-, JPEG- tai WebP-kuva, enintään 4 MB ja 4096 × 4096 pikseliä.",
   "failed": "Fasetin päivittäminen epäonnistui. Tarkista Facets-loki.",
   "theme": "Teema",
-  "follow": "Käytä järjestelmän teemaa"
+  "follow": "Käytä järjestelmän teemaa",
+  "update": "Päivitä Facets",
+  "updating": "Päivitetään…",
+  "upToDate": "Facets on ajan tasalla.",
+  "updateFailed": "Facets-lisäosan päivittäminen epäonnistui. Tarkista Facets-loki.",
+  "updateBlocked": "Paikallisia muutoksia havaittu. Päivitä Facets käsin."
 }

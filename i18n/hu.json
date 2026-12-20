@@ -27,5 +27,10 @@
   "badLogo": "Válassz egy helyi PNG-, JPEG- vagy WebP-képet, legfeljebb 4 MB és 4096 × 4096 képpont méretben.",
   "failed": "Nem sikerült frissíteni a felületet. Nézd meg a Facets naplóját.",
   "theme": "Téma",
-  "follow": "Rendszertéma követése"
+  "follow": "Rendszertéma követése",
+  "update": "A Facets frissítése",
+  "updating": "Frissítés…",
+  "upToDate": "A Facets naprakész.",
+  "updateFailed": "Nem sikerült frissíteni a Facets bővítményt. Nézd meg a Facets naplóját.",
+  "updateBlocked": "Helyi módosítások észlelhetők. Frissítsd kézzel a Facets bővítményt."
 }

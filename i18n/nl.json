@@ -27,5 +27,10 @@
   "badLogo": "Kies een lokale PNG-, JPEG- of WebP-afbeelding van maximaal 4 MB en 4096 × 4096 pixels.",
   "failed": "Kan het facet niet bijwerken. Controleer het logboek van Facets.",
   "theme": "Thema",
-  "follow": "Systeemthema volgen"
+  "follow": "Systeemthema volgen",
+  "update": "Facets bijwerken",
+  "updating": "Bijwerken…",
+  "upToDate": "Facets is up-to-date.",
+  "updateFailed": "Kan Facets niet bijwerken. Controleer het logboek van Facets.",
+  "updateBlocked": "Lokale wijzigingen gevonden. Werk Facets handmatig bij."
 }

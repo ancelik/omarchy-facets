@@ -27,5 +27,10 @@
   "badLogo": "Bilgisayarınızdan en fazla 4 MB ve 4096 × 4096 piksel boyutunda bir PNG, JPEG veya WebP görseli seçin.",
   "failed": "Faset güncellenemedi. Facets günlüğünü kontrol edin.",
   "theme": "Tema",
-  "follow": "Sistem temasını kullan"
+  "follow": "Sistem temasını kullan",
+  "update": "Facets’i güncelle",
+  "updating": "Güncelleniyor…",
+  "upToDate": "Facets güncel.",
+  "updateFailed": "Facets güncellenemedi. Facets günlüğünü kontrol edin.",
+  "updateBlocked": "Yerel değişiklikler algılandı. Facets’i elle güncelleyin."
 }

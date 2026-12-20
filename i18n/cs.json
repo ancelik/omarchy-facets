@@ -27,5 +27,10 @@
   "badLogo": "Vyberte místní obrázek PNG, JPEG nebo WebP do 4 MB a 4096 × 4096 pixelů.",
   "failed": "Facetu se nepodařilo aktualizovat. Zkontrolujte protokol modulu Facets.",
   "theme": "Motiv",
-  "follow": "Použít motiv systému"
+  "follow": "Použít motiv systému",
+  "update": "Aktualizovat Facets",
+  "updating": "Probíhá aktualizace…",
+  "upToDate": "Facets je aktuální.",
+  "updateFailed": "Modul Facets se nepodařilo aktualizovat. Zkontrolujte protokol modulu Facets.",
+  "updateBlocked": "Byly zjištěny místní změny. Aktualizujte Facets ručně."
 }

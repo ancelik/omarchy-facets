@@ -27,5 +27,10 @@
   "badLogo": "Izvēlieties vietējo PNG, JPEG vai WebP attēlu līdz 4 MB un 4096 × 4096 pikseļiem.",
   "failed": "Neizdevās atjaunināt šķautni. Pārbaudiet Facets žurnālu.",
   "theme": "Motīvs",
-  "follow": "Izmantot sistēmas motīvu"
+  "follow": "Izmantot sistēmas motīvu",
+  "update": "Atjaunināt Facets",
+  "updating": "Atjaunina…",
+  "upToDate": "Ir instalēta jaunākā Facets versija.",
+  "updateFailed": "Neizdevās atjaunināt Facets. Pārbaudiet Facets žurnālu.",
+  "updateBlocked": "Konstatētas lokālas izmaiņas. Atjauniniet Facets manuāli."
 }

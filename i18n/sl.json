@@ -27,5 +27,10 @@
   "badLogo": "Izberite lokalno sliko PNG, JPEG ali WebP do 4 MB in 4096 × 4096 slikovnih pik.",
   "failed": "Fasete ni bilo mogoče posodobiti. Preverite dnevnik vtičnika Facets.",
   "theme": "Tema",
-  "follow": "Uporabi sistemsko temo"
+  "follow": "Uporabi sistemsko temo",
+  "update": "Posodobi Facets",
+  "updating": "Posodabljanje…",
+  "upToDate": "Nameščena je najnovejša različica vtičnika Facets.",
+  "updateFailed": "Vtičnika Facets ni bilo mogoče posodobiti. Preverite dnevnik vtičnika Facets.",
+  "updateBlocked": "Zaznane so lokalne spremembe. Ročno posodobite Facets."
 }

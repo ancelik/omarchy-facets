@@ -27,5 +27,10 @@
   "badLogo": "Veldu PNG-, JPEG- eða WebP-mynd á tölvunni, allt að 4 MB og 4096 × 4096 mynddílar.",
   "failed": "Ekki tókst að uppfæra flötinn. Skoðaðu annál Facets.",
   "theme": "Þema",
-  "follow": "Fylgja þema kerfisins"
+  "follow": "Fylgja þema kerfisins",
+  "update": "Uppfæra Facets",
+  "updating": "Uppfæri…",
+  "upToDate": "Nýjasta útgáfa af Facets er uppsett.",
+  "updateFailed": "Ekki tókst að uppfæra Facets. Skoðaðu annál Facets.",
+  "updateBlocked": "Staðbundnar breytingar fundust. Uppfærðu Facets handvirkt."
 }

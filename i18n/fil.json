@@ -27,5 +27,10 @@
   "badLogo": "Pumili ng lokal na larawang PNG, JPEG o WebP na hanggang 4 MB at 4096 × 4096 pixel.",
   "failed": "Hindi ma-update ang facet. Tingnan ang log ng Facets.",
   "theme": "Tema",
-  "follow": "Sundin ang tema ng system"
+  "follow": "Sundin ang tema ng system",
+  "update": "I-update ang Facets",
+  "updating": "Ina-update…",
+  "upToDate": "Pinakabagong bersyon na ng Facets ang gamit mo.",
+  "updateFailed": "Hindi ma-update ang Facets. Tingnan ang log ng Facets.",
+  "updateBlocked": "May nakitang mga lokal na pagbabago. Manu-manong i-update ang Facets."
 }

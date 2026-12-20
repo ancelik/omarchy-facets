@@ -27,5 +27,10 @@
   "badLogo": "Pilih gambar lokal PNG, JPEG, atau WebP hingga 4 MB dan 4096 × 4096 piksel.",
   "failed": "Tidak dapat memperbarui faset. Periksa log Facets.",
   "theme": "Tema",
-  "follow": "Ikuti tema sistem"
+  "follow": "Ikuti tema sistem",
+  "update": "Perbarui Facets",
+  "updating": "Memperbarui…",
+  "upToDate": "Facets sudah menggunakan versi terbaru.",
+  "updateFailed": "Tidak dapat memperbarui Facets. Periksa log Facets.",
+  "updateBlocked": "Perubahan lokal terdeteksi. Perbarui Facets secara manual."
 }

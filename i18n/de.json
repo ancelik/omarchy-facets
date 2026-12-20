@@ -27,5 +27,10 @@
   "badLogo": "Wähle ein lokales PNG-, JPEG- oder WebP-Bild mit maximal 4 MB und 4096 × 4096 Pixeln.",
   "failed": "Facette konnte nicht aktualisiert werden. Prüfe das Protokoll von Facets.",
   "theme": "Design",
-  "follow": "Systemdesign übernehmen"
+  "follow": "Systemdesign übernehmen",
+  "update": "Facets aktualisieren",
+  "updating": "Wird aktualisiert…",
+  "upToDate": "Facets ist auf dem neuesten Stand.",
+  "updateFailed": "Facets konnte nicht aktualisiert werden. Prüfe das Protokoll von Facets.",
+  "updateBlocked": "Lokale Änderungen erkannt. Aktualisiere Facets manuell."
 }

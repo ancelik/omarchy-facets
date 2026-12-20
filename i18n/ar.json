@@ -27,5 +27,10 @@
   "badLogo": "اختر صورة محلية بصيغة PNG أو JPEG أو WebP لا تتجاوز 4 MB و4096 × 4096 بكسل.",
   "failed": "تعذّر تحديث الواجهة. راجع سجلّ Facets.",
   "theme": "السمة",
-  "follow": "اتباع سمة النظام"
+  "follow": "اتباع سمة النظام",
+  "update": "تحديث Facets",
+  "updating": "جارٍ التحديث…",
+  "upToDate": "أحدث إصدار من Facets مثبّت بالفعل.",
+  "updateFailed": "تعذّر تحديث Facets. راجع سجلّ Facets.",
+  "updateBlocked": "تم اكتشاف تغييرات محلية. حدّث Facets يدويًا."
 }

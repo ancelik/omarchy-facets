@@ -27,5 +27,10 @@
   "badLogo": "請選擇本機 PNG、JPEG 或 WebP 圖片，大小上限為 4 MB，尺寸上限為 4096 × 4096 像素。",
   "failed": "無法更新此切面。請查看 Facets 記錄。",
   "theme": "主題",
-  "follow": "跟隨系統主題"
+  "follow": "跟隨系統主題",
+  "update": "更新 Facets",
+  "updating": "正在更新…",
+  "upToDate": "Facets 已是最新版本。",
+  "updateFailed": "無法更新 Facets。請查看 Facets 記錄。",
+  "updateBlocked": "偵測到本機變更。請手動更新 Facets。"
 }

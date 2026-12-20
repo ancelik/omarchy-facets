@@ -27,5 +27,10 @@
   "badLogo": "ローカルの PNG、JPEG、WebP 画像を選択してください。上限は 4 MB、4096 × 4096 ピクセルです。",
   "failed": "ファセットを更新できませんでした。Facets のログを確認してください。",
   "theme": "テーマ",
-  "follow": "システムのテーマに合わせる"
+  "follow": "システムのテーマに合わせる",
+  "update": "Facets を更新",
+  "updating": "更新中…",
+  "upToDate": "Facets は最新です。",
+  "updateFailed": "Facets を更新できませんでした。Facets のログを確認してください。",
+  "updateBlocked": "ローカルの変更が検出されました。Facets を手動で更新してください。"
 }

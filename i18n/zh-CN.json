@@ -27,5 +27,10 @@
   "badLogo": "请选择本地 PNG、JPEG 或 WebP 图片，大小不超过 4 MB，尺寸不超过 4096 × 4096 像素。",
   "failed": "无法更新此分面。请查看 Facets 日志。",
   "theme": "主题",
-  "follow": "跟随系统主题"
+  "follow": "跟随系统主题",
+  "update": "更新 Facets",
+  "updating": "正在更新…",
+  "upToDate": "Facets 已是最新版本。",
+  "updateFailed": "无法更新 Facets。请查看 Facets 日志。",
+  "updateBlocked": "检测到本地更改。请手动更新 Facets。"
 }

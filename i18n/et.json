@@ -27,5 +27,10 @@
   "badLogo": "Vali kohalik PNG-, JPEG- või WebP-pilt suurusega kuni 4 MB ja 4096 × 4096 pikslit.",
   "failed": "Tahku ei saanud uuendada. Vaata rakenduse Facets logi.",
   "theme": "Teema",
-  "follow": "Kasuta süsteemi teemat"
+  "follow": "Kasuta süsteemi teemat",
+  "update": "Uuenda rakendust Facets",
+  "updating": "Uuendamine…",
+  "upToDate": "Facets on ajakohane.",
+  "updateFailed": "Rakendust Facets ei saanud uuendada. Vaata rakenduse Facets logi.",
+  "updateBlocked": "Leiti kohalikke muudatusi. Uuenda rakendust Facets käsitsi."
 }

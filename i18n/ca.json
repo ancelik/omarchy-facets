@@ -27,5 +27,10 @@
   "badLogo": "Tria una imatge local PNG, JPEG o WebP de fins a 4 MB i 4096 × 4096 píxels.",
   "failed": "No s’ha pogut actualitzar la faceta. Consulta el registre de Facets.",
   "theme": "Tema",
-  "follow": "Segueix el tema del sistema"
+  "follow": "Segueix el tema del sistema",
+  "update": "Actualitza Facets",
+  "updating": "S’està actualitzant…",
+  "upToDate": "Facets està al dia.",
+  "updateFailed": "No s’ha pogut actualitzar Facets. Consulta el registre de Facets.",
+  "updateBlocked": "S’han detectat canvis locals. Actualitza Facets manualment."
 }

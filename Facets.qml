@@ -49,7 +49,7 @@ BarWidget {
     return row ? row.split("\t")[1] : ""
   }
   readonly property var current: records.find(r => workspace.startsWith("proj-" + r.id + "-")) || null
-  readonly property bool busy: request.running
+  readonly property bool busy: request.running || updater.running
   readonly property color ink: Commons.Color.popups.text
   readonly property string helper: decodeURIComponent(String(Qt.resolvedUrl("projects.py")).replace(/^file:\/\//, ""))
   readonly property string controllerPath: decodeURIComponent(String(Qt.resolvedUrl("native/navigate")).replace(/^file:\/\//, ""))
@@ -181,13 +181,39 @@ BarWidget {
     if (popupOpen) {
       list.contentY = 0
       if (!failure) refresh()
-    }
+    } else updater.message = ""
   }
 
   Process {
     id: request
     property string action
     stdout: StdioCollector { onStreamFinished: root.applyResult(text) }
+  }
+
+  // The named user service survives the shell's file watcher reloading this
+  // widget mid-update and prevents two monitors from installing in parallel.
+  Process {
+    id: updater
+    property string message: ""
+    command: ["systemd-run", "--user", "--wait", "--collect", "--quiet",
+              "--unit=omarchy-facets-update", "/usr/bin/python", "-EsB",
+              decodeURIComponent(String(Qt.resolvedUrl("update.py")).replace(/^file:\/\//, ""))]
+    onExited: (code, status) => {
+      message = status !== 0 ? "updateFailed"
+        : code === 0 ? "upToDate" : code === 3 ? "updateBlocked" : "updateFailed"
+      Qt.callLater(() => { if (root.popupOpen) list.contentY = Math.max(0, list.contentHeight - list.height) })
+    }
+  }
+  FileView {
+    id: manifest
+    path: Qt.resolvedUrl("manifest.json")
+    readonly property string version: {
+      try {
+        const value = JSON.parse(text()).version
+        if (/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(value)) return value
+      } catch (_) {}
+      return ""
+    }
   }
 
   Editor {
@@ -478,6 +504,46 @@ BarWidget {
           text: strings.t("removed")
           iconText: "󱈎"
           onClicked: root.archived = true
+        }
+        Button {
+          id: updateButton
+          width: parent.width
+          visible: !root.archived
+          enabled: !root.busy
+          focusable: true
+          foreground: root.ink
+          leftAlign: true
+          iconText: "󰑐"
+          iconSpinning: updater.running
+          text: updater.running ? strings.t("updating") : strings.t("update")
+          onClicked: {
+            updater.message = ""
+            updater.running = true
+          }
+          TextMetrics {
+            id: updateLabel
+            font.family: updateButton.fontFamily
+            font.pixelSize: updateButton.fontSize
+            text: updateButton.text
+          }
+          Label {
+            anchors.right: parent.right
+            anchors.rightMargin: parent.horizontalPadding
+            anchors.verticalCenter: parent.verticalCenter
+            text: manifest.version
+            font.pixelSize: Style.font.bodySmall
+            // Leave all the room to a longer translated action.
+            visible: parent.width > updateLabel.advanceWidth + implicitWidth + Style.space(64)
+            opacity: 0.7
+          }
+        }
+        Label {
+          width: parent.width
+          visible: !root.archived && !!updater.message
+          text: updater.message ? strings.t(updater.message) : ""
+          wrapMode: Text.WordWrap
+          font.pixelSize: Style.font.bodySmall
+          color: updater.message === "upToDate" ? root.ink : Commons.Color.urgent
         }
       }
     }

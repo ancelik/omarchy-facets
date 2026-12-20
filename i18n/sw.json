@@ -27,5 +27,10 @@
   "badLogo": "Chagua picha ya PNG, JPEG au WebP kwenye kompyuta isiyozidi 4 MB na pikseli 4096 × 4096.",
   "failed": "Imeshindikana kusasisha kipengele. Angalia kumbukumbu ya Facets.",
   "theme": "Mandhari",
-  "follow": "Fuata mandhari ya mfumo"
+  "follow": "Fuata mandhari ya mfumo",
+  "update": "Sasisha Facets",
+  "updating": "Inasasisha…",
+  "upToDate": "Una toleo la karibuni la Facets.",
+  "updateFailed": "Imeshindikana kusasisha Facets. Angalia kumbukumbu ya Facets.",
+  "updateBlocked": "Mabadiliko ya ndani yamegunduliwa. Sasisha Facets mwenyewe."
 }

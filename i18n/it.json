@@ -27,5 +27,10 @@
   "badLogo": "Scegli un’immagine locale PNG, JPEG o WebP di massimo 4 MB e 4096 × 4096 pixel.",
   "failed": "Impossibile aggiornare la sfaccettatura. Controlla il registro di Facets.",
   "theme": "Tema",
-  "follow": "Segui il tema di sistema"
+  "follow": "Segui il tema di sistema",
+  "update": "Aggiorna Facets",
+  "updating": "Aggiornamento…",
+  "upToDate": "Facets è aggiornato.",
+  "updateFailed": "Impossibile aggiornare Facets. Controlla il registro di Facets.",
+  "updateBlocked": "Sono state rilevate modifiche locali. Aggiorna Facets manualmente."
 }

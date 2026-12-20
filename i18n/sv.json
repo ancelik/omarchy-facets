@@ -27,5 +27,10 @@
   "badLogo": "Välj en lokal PNG-, JPEG- eller WebP-bild på högst 4 MB och 4096 × 4096 pixlar.",
   "failed": "Det gick inte att uppdatera fasetten. Kontrollera loggen för Facets.",
   "theme": "Tema",
-  "follow": "Följ systemets tema"
+  "follow": "Följ systemets tema",
+  "update": "Uppdatera Facets",
+  "updating": "Uppdaterar…",
+  "upToDate": "Facets är uppdaterat.",
+  "updateFailed": "Det gick inte att uppdatera Facets. Kontrollera loggen för Facets.",
+  "updateBlocked": "Lokala ändringar upptäcktes. Uppdatera Facets manuellt."
 }

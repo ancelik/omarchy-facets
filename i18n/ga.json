@@ -27,5 +27,10 @@
   "badLogo": "Roghnaigh íomhá áitiúil PNG, JPEG nó WebP suas le 4 MB agus 4096 × 4096 picteilín.",
   "failed": "Níorbh fhéidir an ghné a nuashonrú. Féach ar loga Facets.",
   "theme": "Téama",
-  "follow": "Lean téama an chórais"
+  "follow": "Lean téama an chórais",
+  "update": "Nuashonraigh Facets",
+  "updating": "Á nuashonrú…",
+  "upToDate": "Tá Facets cothrom le dáta.",
+  "updateFailed": "Níorbh fhéidir Facets a nuashonrú. Féach ar loga Facets.",
+  "updateBlocked": "Aimsíodh athruithe áitiúla. Nuashonraigh Facets de láimh."
 }

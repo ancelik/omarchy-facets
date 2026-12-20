@@ -27,5 +27,10 @@
   "badLogo": "Choose a local PNG, JPEG or WebP image up to 4 MB and 4096 × 4096 pixels.",
   "failed": "Couldn’t update this facet. Check the Facets log.",
   "theme": "Theme",
-  "follow": "Follow system theme"
+  "follow": "Follow system theme",
+  "update": "Update Facets",
+  "updating": "Updating…",
+  "upToDate": "Facets is up to date.",
+  "updateFailed": "Couldn’t update Facets. Check the Facets log.",
+  "updateBlocked": "Local changes detected. Update Facets manually."
 }
