@@ -38,6 +38,15 @@ class UpdateTests(unittest.TestCase):
                                      GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_NOSYSTEM="1"))
         self.calls = home / "calls"
         self.calls.touch()
+        omarchy = commands / "omarchy"
+        omarchy.write_text("""#!/bin/sh
+case "$1 $2" in
+  "plugin validate") exec /usr/bin/omarchy-plugin-validate "$3" ;;
+  "restart shell") echo "omarchy restart shell" >> "$HOME/calls" ;;
+  *) exit 1 ;;
+esac
+""")
+        omarchy.chmod(0o700)
         for name in ("omarchy-shell", "hyprctl"):
             stub = commands / name
             stub.write_text(f'#!/bin/sh\necho "{name} $*" >> "$HOME/calls"\n')
@@ -83,6 +92,13 @@ chmod 700 "$1/../native/facets"
         self.assertEqual(self.controller.read_text(), "replacement")
         self.assertTrue(os.access(self.controller, os.X_OK))
         self.assertEqual(self.calls.read_text().splitlines(), ["build", "omarchy-shell shell reloadPlugins"])
+
+    def test_changed_qml_starts_a_fresh_shell_to_clear_cached_components(self):
+        with (self.upstream / "Facets.qml").open("a") as widget:
+            widget.write("\n// revised dropdown\n")
+        commit(self.upstream)
+        self.assertTrue(update.update())
+        self.assertEqual(self.calls.read_text().splitlines(), ["build", "omarchy restart shell"])
 
     def test_changed_workspace_integration_also_reloads_hyprland(self):
         (self.upstream / "native/projects.lua").write_text("-- changed\n")

@@ -16,6 +16,7 @@ BarWidget {
   function refreshLayout() { numbers.refresh() }
 
   property bool popupOpen: false
+  readonly property bool opened: popupOpen
   property bool archived: false
   property var records: []
   property var availableThemes: []
@@ -56,6 +57,12 @@ BarWidget {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
+  // Omarchy routes shell summon/toggle to the focused monitor's widget.
+  function open() {
+    archived = false
+    failure = ""
+    popupOpen = true
+  }
   function close() { popupOpen = false }
   // Omarchy elects one handler across the monitor widgets. Reuse its
   // controller for the bar and both shortcuts. No polling or public socket.
@@ -276,13 +283,8 @@ BarWidget {
     Accessible.onPressAction: button.triggerPress(Qt.LeftButton)
     onPressed: mouseButton => {
       if (mouseButton !== Qt.LeftButton && mouseButton !== Qt.RightButton) return
-      if (root.popupOpen) {
-        root.close()
-        return
-      }
-      root.archived = false
-      root.failure = ""
-      root.popupOpen = true
+      if (root.popupOpen) root.close()
+      else root.open()
     }
 
     Row {

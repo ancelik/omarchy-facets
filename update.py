@@ -82,13 +82,17 @@ def update():
         stage = stage_update(Path(tmp), target)
         if check_local() != before:
             raise Blocked("Checkout changed during update")
-        lua = Path("native/projects.lua")
-        lua_changed = (stage / lua).read_bytes() != (ROOT / lua).read_bytes()
+        changed = git("diff", "--name-only", "--no-renames", "-z", before, target).split(b"\0")
         git("merge", "--quiet", "--ff-only", "--no-overwrite-ignore", target)
         (stage / "native/facets").replace(ROOT / "native/facets")
 
-    run("omarchy-shell", "shell", "reloadPlugins")
-    if lua_changed:
+    # reloadPlugins can reuse compiled components at the same QML URLs.
+    # Only a fresh shell is guaranteed to pick up changed interface code.
+    if any(path.endswith((b".qml", b".js", b".mjs")) for path in changed):
+        run("omarchy", "restart", "shell", timeout=180)
+    else:
+        run("omarchy-shell", "shell", "reloadPlugins")
+    if b"native/projects.lua" in changed:
         run("hyprctl", "reload")
         if run("hyprctl", "configerrors"):
             raise ValueError("Hyprland reported configuration errors after the update")
