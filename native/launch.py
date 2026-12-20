@@ -7,6 +7,7 @@ import sys
 from urllib.parse import urlsplit
 
 
+FACETS_ROOT = "/run/user/facets"
 CHROME = "/usr/bin/google-chrome-stable"
 AGENTS = {"agy", "claude", "codex", "grok", "opencode", "pi"}
 TUIS = AGENTS | {"btop", "cliamp", "herdr", "lazygit", "nvim", "tmux"}
@@ -60,7 +61,7 @@ def _desktop(entry):
     # Let GTK handle field codes and D-Bus activation on the project's bus.
     if not any((Path(folder) / entry).is_file() for folder in (
             "/usr/share/applications", "/usr/local/share/applications",
-            "/project-apps/applications", Path.home() / ".local/share/applications")):
+            f"{FACETS_ROOT}/apps/applications", Path.home() / ".local/share/applications")):
         raise ValueError("Application unavailable in this project")
     return ["/usr/bin/gtk-launch", "--", entry]
 
@@ -82,7 +83,7 @@ def command(kind, args):
         return [CHROME, "--app=" + _url(args[-1])]
     if kind == "agent":
         if not args or args == ["--pick"]:
-            return _terminal("python", "-IB", "/project/native/launch.py", "--pick", app_id="agent")
+            return _terminal("python", "-IB", f"{FACETS_ROOT}/project/native/launch.py", "--pick", app_id="agent")
         if args[:1] == ["--agent"]:
             args = args[1:]
         if len(args) == 1 and args[0] in AGENTS:
@@ -95,7 +96,7 @@ def command(kind, args):
             return _desktop(name if name.endswith(".desktop") else name + ".desktop")
     if not args:
         if kind == "theme":
-            return ["/usr/bin/python", "-IB", "/project/native/app_theme.py"]
+            return ["/usr/bin/python", "-IB", f"{FACETS_ROOT}/project/native/app_theme.py"]
         if kind == "files":
             return ["/usr/bin/folio", str(Path.home() / "Work")]
         if kind == "editor":
@@ -109,7 +110,10 @@ def command(kind, args):
         if kind == "codex-cli":
             return _terminal("codex")
         if kind == "antigravity":
-            return ["/opt/antigravity/antigravity", "--ozone-platform=wayland",
+            binary = Path.home() / ".local/opt/antigravity/antigravity"
+            if not os.access(binary, os.X_OK):
+                binary = Path("/opt/antigravity/antigravity")
+            return [str(binary), "--ozone-platform=wayland",
                     "--password-store=gnome-libsecret"]
     raise ValueError("Unsupported project launch")
 
@@ -118,7 +122,8 @@ if __name__ == "__main__":
     # omarchy-agent --pick usually asks the host shell. Keep the chooser
     # inside this project's terminal, with no agent permission overrides.
     if (sys.argv[1:] != ["--pick"] or not os.environ.get("PROJECT_ID")
-            or Path(__file__).resolve() != Path("/project/native/launch.py")):
+            or Path(__file__).resolve() not in (Path(f"{FACETS_ROOT}/project/native/launch.py"),
+                                                Path("/project/native/launch.py"))):
         raise SystemExit(2)
     available = sorted(a for a in AGENTS if os.access("/usr/bin/" + a, os.X_OK))
     if available:

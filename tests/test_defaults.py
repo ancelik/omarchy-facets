@@ -40,22 +40,23 @@ def owner(name):
 ''' + check)
         cmd = [
             "/usr/bin/bwrap", "--unshare-all", "--as-pid-1", "--die-with-parent", "--clearenv",
-            "--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc",
-            "--ro-bind", "/sys", "/sys", "--symlink", "usr/bin", "/bin",
-            "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64",
-            "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run",
-            "--perms", "0700", "--dir", "/run/fixture", "--bind", self.home, "/fixture-home",
-            "--ro-bind", ROOT / "native", "/project/native",
-            "--ro-bind", broker, "/project/native/server.py", "--chdir", "/fixture-home",
+            "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
+            "--perms", "1777", "--tmpfs", "/dev/shm", "--proc", "/proc", "--tmpfs", "/tmp",
+            "--tmpfs", "/run/user", "--perms", "0700", "--dir", "/run/user/fixture",
+            "--perms", "0700", "--dir", "/run/user/facets",
+            "--bind", self.home, "/run/user/fixture-home",
+            "--ro-bind", ROOT / "native", "/run/user/facets/project/native",
+            "--ro-bind", broker, "/run/user/facets/project/native/server.py",
+            "--chdir", "/run/user/fixture-home",
         ]
         if key is not None:
             env["FACETS_UNLOCK"] = "1"
-        for name, value in dict(PATH="/usr/bin", LANG="C.UTF-8", HOME="/fixture-home", PROJECT_ID="a",
-                                XDG_RUNTIME_DIR="/run/fixture", XDG_CURRENT_DESKTOP="Hyprland",
-                                XDG_SESSION_TYPE="wayland", QT_QPA_PLATFORM="offscreen",
-                                **env).items():
+        for name, value in dict(PATH="/usr/bin", LANG="C.UTF-8", HOME="/run/user/fixture-home",
+                                PROJECT_ID="a", XDG_RUNTIME_DIR="/run/user/fixture",
+                                XDG_CURRENT_DESKTOP="Hyprland", XDG_SESSION_TYPE="wayland",
+                                QT_QPA_PLATFORM="offscreen", **env).items():
             cmd += ["--setenv", name, value]
-        result = subprocess.run(cmd + ["--", "/project/native/start"], capture_output=True,
+        result = subprocess.run(cmd + ["--", "/run/user/facets/project/native/start"], capture_output=True,
                                 timeout=20, text=True, input=key.decode() if key else "")
         self.assertEqual(result.returncode, 0, result.stderr[-2500:])
 

@@ -61,7 +61,8 @@ class AppThemeTests(unittest.TestCase):
             send.side_effect = RuntimeError("old broker")
             projects.update_theme("b", "")
             send.assert_called_with("b", "theme", [])
-        self.assertEqual(launch.command("theme", []), ["/usr/bin/python", "-IB", "/project/native/app_theme.py"])
+        self.assertEqual(launch.command("theme", []),
+                         ["/usr/bin/python", "-IB", "/run/user/facets/project/native/app_theme.py"])
         with self.assertRaises(ValueError):
             launch.command("theme", ["arbitrary"])
 

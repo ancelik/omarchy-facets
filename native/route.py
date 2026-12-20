@@ -93,19 +93,20 @@ def deliver(kind, args):
 def main(name, args):
     if name not in COMMANDS:
         return 2
-    target = request(name, args)
-    if target and os.environ.get("XDG_RUNTIME_DIR"):
-        try:
-            if deliver(*target):
-                return 0
-        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-            # A failed project launch must never silently open the host profile.
-            # No untrusted title, URL, app ID or error text in notifications.
-            message = ("Couldn’t apply this theme to the active facet." if target[0] == "theme" else
-                       "Couldn’t launch this app. Check that the facet is open and the app is available.")
-            subprocess.run(["/usr/bin/omarchy-notification-send", "Facets", message],
-                           timeout=5, check=False)
-            return 1
+    if not os.environ.get("PROJECT_ID"):
+        target = request(name, args)
+        if target and os.environ.get("XDG_RUNTIME_DIR"):
+            try:
+                if deliver(*target):
+                    return 0
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                # A failed project launch must never silently open the host profile.
+                # No untrusted title, URL, app ID or error text in notifications.
+                message = ("Couldn’t apply this theme to the active facet." if target[0] == "theme" else
+                           "Couldn’t launch this app. Check that the facet is open and the app is available.")
+                subprocess.run(["/usr/bin/omarchy-notification-send", "Facets", message],
+                               timeout=5, check=False)
+                return 1
     # Preserve the original argument vector and avoid looking up our alias again.
     executable = "/usr/bin/" + name
     os.execv(executable, [executable, *args])

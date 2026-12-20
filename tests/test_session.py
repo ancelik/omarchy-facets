@@ -83,7 +83,9 @@ class ProjectSessionTests(unittest.TestCase):
         self.seed_legacy("abc")
         injected = {"OPENAI_API_KEY": "host-key", "CODEX_HOME": "/host/codex",
                     "DBUS_SESSION_BUS_ADDRESS": "host-bus", "SSH_AUTH_SOCK": "/host/ssh"}
-        with patch.dict(os.environ, injected):
+        with patch.dict(os.environ, {**injected, "QT_IM_MODULE": "fcitx",
+                                     "XMODIFIERS": "@im=fcitx", "TZ": "America/Chicago",
+                                     "LC_TIME": "C.UTF-8"}):
             cmd = session.command("b", self.control("b"))
         self.assertIn("--clearenv", cmd)
         self.assertEqual(cmd[cmd.index("QT_QPA_PLATFORMTHEME") + 1], "qtengine")
@@ -96,8 +98,11 @@ class ProjectSessionTests(unittest.TestCase):
                 self.assertNotIn(key, cmd)
             self.assertNotIn(value, cmd)
         binds = {cmd[i+2]: cmd[i+1] for i, arg in enumerate(cmd) if arg == "--bind"}
+        dev_binds = {cmd[i+2]: cmd[i+1] for i, arg in enumerate(cmd) if arg == "--dev-bind"}
+        self.assertEqual(binds["/"], "/")
+        self.assertEqual(dev_binds["/dev"], "/dev")
         self.assertEqual(binds[str(self.host)], str(self.host))
-        self.assertEqual(binds["/control"], str(self.control("b")))
+        self.assertEqual(binds[f"{session.FACETS_ROOT}/control"], str(self.control("b")))
         for name in session.APP_STATE:
             self.assertEqual(binds[str(self.host / name)], str(self.data / "b/home" / name))
         self.assertNotIn(str(self.host / "Work"), binds)
@@ -110,10 +115,62 @@ class ProjectSessionTests(unittest.TestCase):
         self.assertEqual(env["PROJECT_ID"], "b")
         self.assertEqual(env["OMARCHY_PROJECT_ID"], "b")
         self.assertEqual(env["WAYLAND_DISPLAY"], "wayland-project")
+        self.assertEqual(env["QT_IM_MODULE"], "fcitx")
+        self.assertEqual(env["XMODIFIERS"], "@im=fcitx")
+        self.assertEqual(env["TZ"], "America/Chicago")
+        self.assertEqual(env["LC_TIME"], "C.UTF-8")
+        self.assertIn(str(self.host / ".local/share/mise/shims"), env["PATH"].split(":"))
         self.assertNotIn("WAYLAND_SOCKET", env)
         readonly = {cmd[i+2]: cmd[i+1] for i, arg in enumerate(cmd) if arg == "--ro-bind"}
-        self.assertEqual(readonly["/profile"], str(self.data / "b/profile"))
+        self.assertEqual(readonly[f"{session.FACETS_ROOT}/profile"], str(self.data / "b/profile"))
         self.assertEqual(readonly[env["XDG_RUNTIME_DIR"] + "/wayland-project"], str(self.display))
+
+    def test_runtime_sockets_x11_and_shared_local_tools(self):
+        import socket as sockmod
+        self.seed_legacy("b")
+        pw = self.runtime / "pipewire-0"
+        pulse_dir = self.runtime / "pulse"
+        pulse_dir.mkdir(mode=0o700)
+        pulse = pulse_dir / "native"
+        s1 = sockmod.socket(sockmod.AF_UNIX)
+        s2 = sockmod.socket(sockmod.AF_UNIX)
+        self.addCleanup(s1.close)
+        self.addCleanup(s2.close)
+        s1.bind(str(pw))
+        s2.bind(str(pulse))
+        for rel in (".local/bin", ".local/opt", ".local/share/mise", ".local/share/fonts"):
+            (self.host / rel).mkdir(parents=True, exist_ok=True)
+        with patch.dict(os.environ, DISPLAY=":0", XMODIFIERS="bad value", TZ="bad;tz"):
+            cmd = session.command("b", self.control("b"))
+        binds = {cmd[i+2]: cmd[i+1] for i, arg in enumerate(cmd) if arg == "--bind"}
+        readonly = {cmd[i+2]: cmd[i+1] for i, arg in enumerate(cmd) if arg == "--ro-bind"}
+        env = {cmd[i+1]: cmd[i+2] for i, arg in enumerate(cmd) if arg == "--setenv"}
+        rt = env["XDG_RUNTIME_DIR"]
+        self.assertEqual(readonly[rt + "/pipewire-0"], str(pw))
+        self.assertEqual(readonly[rt + "/pulse/native"], str(pulse))
+        self.assertEqual(binds[str(self.host / ".local/bin")], str(self.host / ".local/bin"))
+        self.assertEqual(binds[str(self.host / ".local/share/mise")], str(self.host / ".local/share/mise"))
+        self.assertEqual(readonly[str(self.host / ".local/opt")], str(self.host / ".local/opt"))
+        self.assertEqual(readonly[str(self.host / ".local/share/fonts")], str(self.host / ".local/share/fonts"))
+        self.assertNotIn("XMODIFIERS", env)
+        self.assertNotIn("TZ", env)
+        if Path("/tmp/.X11-unix").is_dir():
+            self.assertEqual(readonly["/tmp/.X11-unix"], "/tmp/.X11-unix")
+            self.assertEqual(env["DISPLAY"], ":0")
+            self.assertEqual(env["QT_QPA_PLATFORM"], "wayland;xcb")
+        with patch.dict(os.environ, DISPLAY="bad:0"):
+            bad_cmd = session.command("b", self.control("b"))
+            bad_env = {bad_cmd[i+1]: bad_cmd[i+2] for i, arg in enumerate(bad_cmd) if arg == "--setenv"}
+            self.assertNotIn("DISPLAY", bad_env)
+            self.assertEqual(bad_env["QT_QPA_PLATFORM"], "wayland")
+
+    def test_reject_symlinked_shared_local_target_in_profile(self):
+        self.seed_legacy("b")
+        (self.host / ".local/share/mise").mkdir(parents=True)
+        (self.data / "b/home/.local/share").mkdir(parents=True)
+        (self.data / "b/home/.local/share/mise").symlink_to(self.host)
+        with self.assertRaises(ValueError):
+            session.command("b", self.control("b"))
 
     def test_reject_invalid_and_unknown_projects_before_connecting(self):
         for value in ["../b", "a\n", "a b", 'x", "bad', "", None, "ABC", "0000000000000000"]:
@@ -377,16 +434,21 @@ class ProjectSessionTests(unittest.TestCase):
                          "set OMARCHY_PROJECTS_TEST_BWRAP=1 for real mounts")
     def test_shared_files_and_separate_app_state(self):
         self.seed_legacy("bc")
-        drive = self.host.parent / "drive"
-        drive.mkdir()
-        self.enterContext(patch.object(session, "STORAGE_ROOTS", (drive,)))
-        for name in ["Work", "Documents", "Downloads", "new folder", ".config", ".codex", ".ssh"]:
-            (self.host / name).mkdir()
+        for name in ["Work", "Documents", "Downloads", "new folder", ".config", ".codex", ".ssh",
+                     ".local/bin", ".local/share/mise", ".local/share/fonts"]:
+            (self.host / name).mkdir(parents=True, exist_ok=True)
+        tool_bin = self.host / ".local/bin/sample-user-tool"
+        tool_bin.write_text("#!/bin/sh\necho ok\n")
+        tool_bin.chmod(0o755)
+        (self.host / ".local/bin/uwsm-app").symlink_to(self.host / ".config/omarchy/plugins/fake/native/route.py")
+        (self.host / ".local/share/mise/marker").write_text("shared-mise")
+        (self.host / ".local/share/fonts/marker").write_text("shared-font")
         (self.host / ".config/user-dirs.dirs").write_text("folders")
         (self.host / ".claude.json").write_text("host")
         (self.host / ".ssh/marker").write_text("host")
         (self.host / ".codex/marker").write_text("host")
         (self.host / ".config/marker").write_text("host")
+        (self.runtime / "host-secret").write_text("hidden")
         shared = self.host / "Work/example"
         shared.write_text("host")
         for key in ("b", "c"):
@@ -397,16 +459,24 @@ class ProjectSessionTests(unittest.TestCase):
             cmd = session.command(key, self.control(key))
             tool = cmd[:cmd.index("--") + 1] + ["/usr/bin/python", "-IB", "-c"]
             source = """
-import os, sys
+import os, shutil, sys
 from pathlib import Path
 h = Path.home()
 key = os.environ['PROJECT_ID']
-assert Path('/profile/profile.json').is_file()
-assert Path('/control/marker').is_file()
+assert Path('/run/user/facets/profile/profile.json').is_file()
+assert Path('/run/user/facets/control/marker').is_file()
 assert (Path(os.environ['XDG_RUNTIME_DIR'])/'wayland-project').is_file()
+assert not (Path(os.environ['XDG_RUNTIME_DIR'])/'host-secret').exists()
 assert not (h/'.local/share/omarchy-projects').exists()
 assert (h/'.config/user-dirs.dirs').read_text() == 'folders'
 assert (h/'.claude.json').read_text() == '{}'
+assert (h/'.local/share/mise/marker').read_text() == 'shared-mise'
+assert (h/'.local/share/fonts/marker').read_text() == 'shared-font'
+assert shutil.which('sample-user-tool') == str(h/'.local/bin/sample-user-tool')
+assert shutil.which('uwsm-app') != str(h/'.local/bin/uwsm-app')
+mountinfo = Path('/proc/self/mountinfo').read_text()
+assert any(' /run ' in line and 'master:' in line for line in mountinfo.splitlines()), 'host /run must propagate'
+assert any(' /dev ' in line and 'nodev' not in line.split(' - ')[0] for line in mountinfo.splitlines()), '/dev must allow devices'
 for name in ('.config', '.codex', '.ssh'):
     private = h / name / 'marker'
     assert not private.exists()
@@ -415,15 +485,14 @@ f = h / 'Work/example'
 assert f.stat().st_ino == int(sys.argv[1])
 assert f.read_text() == ('host' if key=='b' else 'hostb')
 with f.open('a') as out: out.write(key)
-for d in (h, h/'new folder', h/'Documents', h/'Downloads', Path(sys.argv[2])):
+for d in (h, h/'new folder', h/'Documents', h/'Downloads'):
     file = d/'shared'
     if key == 'b': file.write_text(key)
     else: assert file.read_text() == 'b'
 """
-            subprocess.run(tool + [source, str(shared.stat().st_ino), str(drive)], check=True, timeout=6)
+            subprocess.run(tool + [source, str(shared.stat().st_ino)], check=True, timeout=6)
             self.assertEqual((old / "example").read_text(), "old")
         self.assertEqual(shared.read_text(), "hostbc")
-        self.assertEqual((drive / "shared").read_text(), "b")
         self.assertEqual((self.host / ".claude.json").read_text(), "host")
         for name in (".config", ".codex", ".ssh"):
             self.assertEqual((self.host / name / "marker").read_text(), "host")

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-[[ -f /project/native/server.py && -n ${PROJECT_ID:-} ]]
+FACETS_ROOT="/run/user/facets"
+[[ -f "$FACETS_ROOT/project/native/server.py" && -n ${PROJECT_ID:-} ]]
 umask 077
 mkdir -p "$HOME"/{.config/foot,.codex,.local/share/applications,Work,Downloads}
 # Seed only private app settings. Work and Downloads use the real home. Preserve later app settings.
@@ -25,11 +26,20 @@ FLAGS
 seed "$HOME/.config/codex-flags.conf" <<'FLAGS'
 --password-store=gnome-libsecret
 FLAGS
-seed "$HOME/.local/share/applications/antigravity.desktop" <<'DESKTOP'
+antigravity_bin="/opt/antigravity/antigravity"
+if [[ -x $HOME/.local/opt/antigravity/antigravity ]]; then
+  antigravity_bin="$HOME/.local/opt/antigravity/antigravity"
+fi
+desktop="$HOME/.local/share/applications/antigravity.desktop"
+if [[ -f $desktop && ! -x /opt/antigravity/antigravity && -x $HOME/.local/opt/antigravity/antigravity ]] \
+    && grep -qxF 'Exec=/opt/antigravity/antigravity --ozone-platform=wayland --password-store=gnome-libsecret %U' "$desktop"; then
+  rm -f "$desktop"
+fi
+seed "$desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Antigravity
-Exec=/opt/antigravity/antigravity --ozone-platform=wayland --password-store=gnome-libsecret %U
+Exec=$antigravity_bin --ozone-platform=wayland --password-store=gnome-libsecret %U
 MimeType=x-scheme-handler/antigravity;
 DESKTOP
 for file in mimeapps.list hyprland-mimeapps.list; do
@@ -63,10 +73,10 @@ fi
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS"
 if [[ ${FACETS_UNLOCK:-} == 1 ]]; then
-  /usr/bin/python -IB /project/native/keyrings.py
+  /usr/bin/python -IB "$FACETS_ROOT/project/native/keyrings.py"
   unset FACETS_UNLOCK
 fi
 if [[ -f $HOME/.local/state/omarchy/current/theme/colors.toml ]]; then
   PATH=/usr/bin:/usr/share/omarchy/bin timeout 3 /usr/bin/omarchy-theme-set-gnome >/dev/null 2>&1 || true
 fi
-exec /usr/bin/python -EsB /project/native/server.py
+exec /usr/bin/python -EsB "$FACETS_ROOT/project/native/server.py"

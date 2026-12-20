@@ -43,7 +43,9 @@ def refresh(startup=False):
 
 
 if __name__ == "__main__":
-    if (not os.environ.get("PROJECT_ID") or Path(__file__) != Path("/project/native/app_theme.py")
+    if (not os.environ.get("PROJECT_ID")
+            or Path(__file__) not in (Path("/run/user/facets/project/native/app_theme.py"),
+                                      Path("/project/native/app_theme.py"))
             or os.environ.get("DBUS_SESSION_BUS_ADDRESS") != f"unix:path={os.environ['XDG_RUNTIME_DIR']}/bus"):
         raise SystemExit("Only available inside a facet")
     refresh(startup=sys.argv[1:] == ["--startup"])

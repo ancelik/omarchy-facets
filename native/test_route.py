@@ -140,6 +140,13 @@ class RouteTest(unittest.TestCase):
         self.notify.assert_called_once()
         self.assertNotIn(unsafe, str(self.notify.call_args))
 
+    def test_inside_facet_bypasses_host_routing(self):
+        with patch.dict(os.environ, PROJECT_ID="b"):
+            route.main("omarchy-agent", ["--pick"])
+        self.execute.assert_called_once_with("/usr/bin/omarchy-agent", ["/usr/bin/omarchy-agent", "--pick"])
+        self.projects.hypr.assert_not_called()
+        self.projects.send.assert_not_called()
+
     def test_bad_workspace_and_unknown_alias(self):
         self.projects.hypr.return_value = "{}"
         self.assertEqual(route.main("omarchy-launch-terminal", []), 1)

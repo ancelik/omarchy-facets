@@ -17,7 +17,11 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(self.desktop("ChatGPT"), [launch.CHROME, "--app=https://chatgpt.com"])
         self.assertEqual(self.desktop("chatgpt"), ["/usr/bin/codex-desktop"])
         self.assertEqual(self.desktop("Google Maps"), [launch.CHROME, "--app=https://maps.google.com"])
-        self.assertEqual(self.desktop("antigravity")[0], "/opt/antigravity/antigravity")
+        with patch.object(launch.os, "access", return_value=False):
+            self.assertEqual(self.desktop("antigravity")[0], "/opt/antigravity/antigravity")
+        with patch.object(launch.os, "access", return_value=True):
+            self.assertEqual(self.desktop("antigravity")[0],
+                             str(Path.home() / ".local/opt/antigravity/antigravity"))
         for name in ("omarchy-browser", "google-chrome", "com.google.Chrome"):
             self.assertEqual(self.desktop(name), [launch.CHROME])
         self.assertEqual(launch.command("private", []), [launch.CHROME, "--incognito"])
@@ -47,7 +51,8 @@ class LaunchTest(unittest.TestCase):
             self.assertEqual(cmd[-1], "/usr/bin/" + agent)
             self.assertEqual(cmd, launch.command("agent", ["--agent", agent]))
         self.assertEqual(self.desktop("omarchy-agent-codex"), launch.command("codex-cli", []))
-        self.assertEqual(self.desktop("omarchy-agent")[-2:], ["/project/native/launch.py", "--pick"])
+        self.assertEqual(self.desktop("omarchy-agent")[-2:],
+                         ["/run/user/facets/project/native/launch.py", "--pick"])
 
     def test_webapp_url_is_one_argument(self):
         url = "https://example.org/?x=1&y=$(ignored)"

@@ -1,4 +1,4 @@
-"""Share the login’s files at their normal paths, with project-local application state."""
+"""Share the login’s files, disks and desktop hardware, with facet-local app state."""
 import os
 from pathlib import Path
 import pwd
@@ -11,6 +11,7 @@ import registry
 PLUGIN = Path(__file__).resolve().parent
 HOME = Path.home()
 RUNTIME = Path(os.environ["XDG_RUNTIME_DIR"])
+FACETS_ROOT = "/run/user/facets"
 
 
 # Keep the original profile paths. Never enumerate or copy documents, and never
@@ -22,7 +23,18 @@ APP_STATE = (".config", ".cache", ".local", ".codex", ".gemini", ".claude",
 CREDENTIAL_DIRS = (".ssh", ".gnupg", ".docker", ".azure", ".aws", ".kube",
                    ".password-store", ".opencode", ".grok", ".cursor")
 CREDENTIAL_FILES = (".claude.json", ".git-credentials", ".netrc", ".npmrc", ".pypirc")
-STORAGE_ROOTS = (Path("/mnt"), Path("/media"), Path("/srv"))
+# Non-account user tools and assets under ~/.local that remain shared across
+# facets while keeping ~/.local/share/{keyrings,omarchy-projects,...} isolated.
+SHARED_LOCAL_RW = (".local/bin", ".local/share/mise", ".local/share/uv",
+                   ".local/share/pipx", ".local/share/pnpm")
+SHARED_LOCAL_RO = (".local/opt", ".local/lib", ".local/libexec",
+                   ".local/share/fonts", ".local/share/icons", ".local/share/themes")
+
+DISPLAY_RE = re.compile(r":[0-9]+(?:\.[0-9]+)?")
+LOCALE_RE = re.compile(r"[A-Za-z0-9_.@-]{1,64}")
+TZ_RE = re.compile(r"[A-Za-z0-9_/+:.-]{1,64}")
+IM_RE = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
+XMODIFIERS_RE = re.compile(r"@[A-Za-z0-9_=.,:-]{1,64}")
 
 
 def _check_node(path, kind):
@@ -35,9 +47,19 @@ def _check_node(path, kind):
     return True
 
 
+def _check_tree(root, rel):
+    """Reject symlinks or non-directories along a relative path under root."""
+    current = root
+    for part in Path(rel).parts:
+        current = current / part
+        if not _check_node(current, stat.S_ISDIR):
+            return False
+    return True
+
+
 def file_mounts(profile, user):
-    # Mask .local before apps run: this also hides all the other projects and
-    # the host launcher aliases. Bubblewrap resolves sources on the host.
+    # Mask .local before apps run: this isolates keyrings, app databases and
+    # other facets' profiles, then re-exposes selected non-account tools.
     if not _check_node(HOME, stat.S_ISDIR) or profile.resolve() != profile:
         raise ValueError("Unsafe profile path")
     mounts = ["--bind", str(HOME), str(HOME)]
@@ -65,10 +87,81 @@ def file_mounts(profile, user):
     if _check_node(dirs, stat.S_ISREG):
         _check_node(profile / ".config/user-dirs.dirs", stat.S_ISREG)
         mounts.extend(["--ro-bind", str(dirs), str(dirs)])
-    for root in (*STORAGE_ROOTS, Path("/run/media") / user):
-        if root.is_dir() and not root.is_symlink():
-            mounts.extend(["--bind", str(root), str(root)])
+    for flag, entries in (("--bind", SHARED_LOCAL_RW), ("--ro-bind", SHARED_LOCAL_RO)):
+        for rel in entries:
+            host = HOME / rel
+            if not host.is_dir() or host.is_symlink() or host.resolve() != host:
+                continue
+            _check_tree(profile, rel)
+            mounts.extend([flag, str(host), str(host)])
     return mounts
+
+
+def runtime_mounts(runtime):
+    """Expose only safe desktop sockets inside the facet's private XDG_RUNTIME_DIR."""
+    display = RUNTIME / os.environ["WAYLAND_DISPLAY"]
+    mounts = ["--ro-bind", str(display), runtime + "/wayland-project"]
+    pipewire = RUNTIME / "pipewire-0"
+    try:
+        if stat.S_ISSOCK(pipewire.lstat().st_mode):
+            mounts.extend(["--ro-bind", str(pipewire), runtime + "/pipewire-0"])
+    except OSError:
+        pass
+    pulse_dir = RUNTIME / "pulse"
+    pulse_sock = pulse_dir / "native"
+    try:
+        if (stat.S_ISDIR(pulse_dir.lstat().st_mode)
+                and stat.S_ISSOCK(pulse_sock.lstat().st_mode)):
+            mounts.extend(["--perms", "0700", "--dir", runtime + "/pulse",
+                           "--ro-bind", str(pulse_sock), runtime + "/pulse/native"])
+    except OSError:
+        pass
+    return mounts
+
+
+def x11_mounts(runtime):
+    """Pass through XWayland when active on the host, keeping /tmp private."""
+    display = os.environ.get("DISPLAY", "")
+    if not DISPLAY_RE.fullmatch(display):
+        return [], None, None
+    x11_dir = Path("/tmp/.X11-unix")
+    try:
+        if not stat.S_ISDIR(x11_dir.lstat().st_mode):
+            return [], None, None
+    except OSError:
+        return [], None, None
+    mounts = ["--ro-bind", str(x11_dir), "/tmp/.X11-unix"]
+    xauth_dest = None
+    xauth = os.environ.get("XAUTHORITY", "")
+    if xauth:
+        xauth_path = Path(xauth)
+        try:
+            if xauth_path.is_absolute() and stat.S_ISREG(xauth_path.lstat().st_mode):
+                xauth_dest = runtime + "/xauthority"
+                mounts.extend(["--ro-bind", str(xauth_path), xauth_dest])
+        except OSError:
+            pass
+    return mounts, display, xauth_dest
+
+
+def host_env():
+    """Forward only validated locale, timezone and input-method variables."""
+    extra = {}
+    for key, value in os.environ.items():
+        if key == "LANG" or key.startswith("LC_"):
+            if LOCALE_RE.fullmatch(value):
+                extra[key] = value
+        elif key == "TZ":
+            if TZ_RE.fullmatch(value):
+                extra[key] = value
+        elif key in ("GTK_IM_MODULE", "QT_IM_MODULE", "SDL_IM_MODULE",
+                     "GLFW_IM_MODULE", "INPUT_METHOD"):
+            if IM_RE.fullmatch(value):
+                extra[key] = value
+        elif key == "XMODIFIERS":
+            if XMODIFIERS_RE.fullmatch(value):
+                extra[key] = value
+    return extra
 
 
 MANAGED = (Path("/etc/opt/chrome/policies/managed"), Path("/etc/chromium/policies/managed"))
@@ -127,49 +220,69 @@ def command(project, control):
         raise ValueError("Missing or unsafe project home")
     user = pwd.getpwuid(os.getuid()).pw_name
     runtime = f"/run/user/{os.getuid()}"
+    x11, x_display, x_auth = x11_mounts(runtime)
+    path_entries = [
+        f"{HOME}/.local/bin",
+        f"{HOME}/.local/share/mise/shims",
+        "/usr/local/sbin",
+        "/usr/local/bin",
+        "/usr/bin",
+        "/usr/share/omarchy/bin",
+    ]
+    if Path("/opt/rocm/bin").is_dir():
+        path_entries.append("/opt/rocm/bin")
+    data_dirs = [f"{FACETS_ROOT}/apps", "/usr/local/share", "/usr/share"]
+    if Path("/var/lib/flatpak/exports/share").is_dir():
+        data_dirs.append("/var/lib/flatpak/exports/share")
     env = {
+        "LANG": "en_US.UTF-8",
+        **host_env(),
         "HOME": str(HOME), "USER": user, "LOGNAME": user, "SHELL": "/bin/bash",
-        "LANG": os.environ.get("LANG", "en_US.UTF-8"),
-        "PATH": f"{HOME}/.local/bin:/usr/local/bin:/usr/bin:/usr/share/omarchy/bin",
+        "PATH": ":".join(path_entries),
         "XDG_RUNTIME_DIR": runtime, "XDG_SESSION_TYPE": "wayland",
         "XDG_CURRENT_DESKTOP": "Hyprland", "OMARCHY_PATH": "/usr/share/omarchy",
         "CODEX_HOME": str(HOME / ".codex"),
         "CLAUDE_CONFIG_DIR": str(HOME / ".claude"),
         "HISTFILE": str(HOME / ".local/state/bash_history"),
         "PROJECT_ID": project, "BROWSER": "/usr/bin/google-chrome-stable",
-        "MOZ_ENABLE_WAYLAND": "1", "QT_QPA_PLATFORM": "wayland", "QT_QPA_PLATFORMTHEME": "qtengine",
+        "MOZ_ENABLE_WAYLAND": "1",
+        "QT_QPA_PLATFORM": "wayland;xcb" if x_display else "wayland",
+        "QT_QPA_PLATFORMTHEME": "qtengine",
         "WAYLAND_DISPLAY": "wayland-project",
         "OMARCHY_PROJECT_ID": project,
-        "XDG_DATA_DIRS": "/project-apps:/usr/local/share:/usr/share",
+        "XDG_DATA_DIRS": ":".join(data_dirs),
     }
-    display = RUNTIME / os.environ["WAYLAND_DISPLAY"]
-    antigravity = HOME / ".local/opt/antigravity"
-    if not antigravity.is_dir():
-        antigravity = Path("/opt/antigravity")
+    if x_display:
+        env["DISPLAY"] = x_display
+    if x_auth:
+        env["XAUTHORITY"] = x_auth
+    # Bind the real root with MS_SLAVE propagation so disks unlocked or mounted
+    # later under /run/media, /mnt, /media, /srv or /home appear live, and all
+    # /opt apps, /var, /run/dbus and /run/udev work. Re-bind /dev with devices
+    # enabled for hot-plugged hardware, then isolate /dev/shm, /tmp, /run/user
+    # and the facet's profile paths.
     cmd = [
         "/usr/bin/bwrap", "--unshare-all", "--share-net", "--as-pid-1", "--new-session", "--clearenv",
-        "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin",
-        "--symlink", "usr/bin", "/sbin", "--symlink", "usr/lib", "/lib",
-        "--symlink", "usr/lib", "/lib64", "--ro-bind", "/etc", "/etc",
-        "--ro-bind", "/sys", "/sys", "--proc", "/proc", "--dev", "/dev",
-        "--tmpfs", "/tmp", "--tmpfs", "/run", "--perms", "0700", "--dir", runtime,
-        "--ro-bind-try", "/run/systemd/resolve", "/run/systemd/resolve",
-        "--ro-bind-try", "/opt/google/chrome", "/opt/google/chrome",
-        "--ro-bind-try", str(antigravity), "/opt/antigravity",
-        "--ro-bind-try", "/opt/1Password", "/opt/1Password",
-        "--ro-bind", "/usr/share/omarchy/applications", "/project-apps/applications",
-        "--ro-bind", str(display), runtime + "/wayland-project",
-        "--bind", str(control), "/control",
-        "--ro-bind", str(PLUGIN), "/project",
-        "--ro-bind", str(folder / "profile"), "/profile",
-        *file_mounts(home, user), "--chdir", str(HOME),
+        "--bind", "/", "/",
+        "--dev-bind", "/dev", "/dev",
+        "--perms", "1777", "--tmpfs", "/dev/shm",
+        "--proc", "/proc",
+        "--tmpfs", "/tmp",
+        *x11,
+        "--tmpfs", "/run/user", "--perms", "0700", "--dir", runtime,
+        "--perms", "0700", "--dir", FACETS_ROOT,
+        "--ro-bind", "/usr/share/omarchy/applications", f"{FACETS_ROOT}/apps/applications",
+        "--bind", str(control), f"{FACETS_ROOT}/control",
+        "--ro-bind", str(PLUGIN), f"{FACETS_ROOT}/project",
+        "--ro-bind", str(folder / "profile"), f"{FACETS_ROOT}/profile",
+        *runtime_mounts(runtime),
+        *file_mounts(home, user),
+        "--chdir", str(HOME),
     ]
-    for gpu in Path("/dev/dri").glob("renderD*"):
-        cmd.extend(["--dev-bind", str(gpu), str(gpu)])
     theme = RUNTIME / "omarchy-projects" / (project + ".theme")
     target = HOME / ".local/state/omarchy/current/theme"
     cmd.extend(["--ro-bind", str(theme), str(target)])
     cmd.extend(browser_mounts(theme, target))
     for key, value in env.items():
         cmd.extend(["--setenv", key, value])
-    return cmd + ["--", "/project/native/start"]
+    return cmd + ["--", f"{FACETS_ROOT}/project/native/start"]

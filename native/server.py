@@ -7,7 +7,7 @@ import signal
 import socket
 
 
-SOCKET = "/control/launch.sock"
+SOCKET = "/run/user/facets/control/launch.sock"
 MAX_REQUEST = 64 * 1024
 
 
